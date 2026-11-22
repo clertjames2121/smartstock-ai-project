@@ -1,0 +1,216 @@
+import { useMemo, useState } from 'react'
+import { Minus, Plus, Printer, Search, ShoppingCart, Trash2 } from 'lucide-react'
+import { useBatchList, useInventory, useProductsWithStock } from '../context/InventoryContext.jsx'
+import { useSales } from '../context/SalesContext.jsx'
+import { calcTotals, round2 } from '../utils/pos.js'
+import { formatPHP } from '../utils/format.js'
+import Modal from '../components/Modal.jsx'
+import Receipt from '../components/Receipt.jsx'
+
+const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+
+export default function POS() {
+  const products = useProductsWithStock()
+  const batches = useBatchList()
+  const { sellItems } = useInventory()
+  const { addSale, nextSaleId } = useSales()
+
+  const [search, setSearch] = useState('')
+  const [cart, setCart] = useState([]) // [{ productId, quantity }]
+  const [discountType, setDiscountType] = useState('none')
+  const [discountValue, setDiscountValue] = useState('')
+  const [cash, setCash] = useState('')
+  const [message, setMessage] = useState('')
+  const [receipt, setReceipt] = useState(null)
+
+  // Units that can really be sold: expired batches are not sellable.
+  const sellable = useMemo(() => {
+    const map = {}
+    batches.forEach((b) => { if (b.status !== 'expired') map[b.productId] = (map[b.productId] || 0) + b.quantity })
+    return map
+  }, [batches])
+
+  const q = search.trim().toLowerCase()
+  const matches = products.filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.includes(q))
+
+  // Cart lines with full product info and line totals.
+  const lines = cart
+    .map((item) => {
+      const product = products.find((p) => p.id === item.productId)
+      return product ? { product, quantity: item.quantity, lineTotal: round2(product.sellingPrice * item.quantity) } : null
+    })
+    .filter(Boolean)
+  const subtotal = round2(lines.reduce((sum, l) => sum + l.lineTotal, 0))
+  const { discountAmount, total } = calcTotals(subtotal, discountType, Number(discountValue) || 0)
+  const cashAmount = Number(cash)
+  const enoughCash = cash !== '' && cashAmount >= total
+  const change = enoughCash ? round2(cashAmount - total) : 0
+  const canComplete = lines.length > 0 && enoughCash
+
+  const addToCart = (product) => {
+    const available = sellable[product.id] || 0
+    const inCart = cart.find((i) => i.productId === product.id)?.quantity || 0
+    if (inCart + 1 > available) {
+      setMessage(available === 0 ? `${product.name} has no sellable stock.` : `Only ${available} of ${product.name} available.`)
+      return
+    }
+    setMessage('')
+    setCart(inCart
+      ? cart.map((i) => (i.productId === product.id ? { ...i, quantity: i.quantity + 1 } : i))
+      : [...cart, { productId: product.id, quantity: 1 }])
+  }
+
+  const setQuantity = (productId, value) => {
+    const available = sellable[productId] || 0
+    const quantity = Math.max(1, Math.min(available, Math.floor(Number(value)) || 1))
+    setCart(cart.map((i) => (i.productId === productId ? { ...i, quantity } : i)))
+  }
+
+  // Press Enter after typing/scanning a barcode: exact SKU match, or the only search result.
+  const handleSearchKey = (e) => {
+    if (e.key !== 'Enter') return
+    const exact = products.find((p) => p.sku === search.trim())
+    const target = exact || (matches.length === 1 ? matches[0] : null)
+    if (target) { addToCart(target); setSearch('') }
+    else setMessage('No single product matches. Pick one from the list.')
+  }
+
+  const handleComplete = () => {
+    const saleId = nextSaleId()
+    // Deducts stock using FEFO. Fails (and changes nothing) if any item is short.
+    const result = sellItems(lines.map((l) => ({ product: l.product, quantity: l.quantity })), saleId)
+    if (!result.ok) return setMessage(result.error)
+
+    const sale = {
+      id: saleId,
+      date: new Date().toISOString(),
+      items: lines.map((l) => ({
+        productId: l.product.id, name: l.product.name, sku: l.product.sku, unitPrice: l.product.sellingPrice,
+        costPrice: l.product.costPrice, quantity: l.quantity, lineTotal: l.lineTotal,
+      })),
+      subtotal, discountType, discountValue: Number(discountValue) || 0, discountAmount, total,
+      cashReceived: cashAmount, change,
+    }
+    addSale(sale)
+    setReceipt(sale)
+    setCart([]); setCash(''); setDiscountType('none'); setDiscountValue(''); setMessage('')
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-semibold">Point of Sale</h1>
+        <p className="text-sm text-slate-500">Simulated sales. Completing a sale deducts stock (earliest expiry first).</p>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
+        {/* Product picker */}
+        <div className="space-y-4">
+          <div className="relative">
+            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={handleSearchKey}
+              placeholder="Search product, or type a barcode and press Enter" className={`${inputClass} bg-white pl-9`} />
+          </div>
+          {message && <p className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-700">{message}</p>}
+
+          {matches.length === 0 ? (
+            <p className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500 shadow-sm">No products found.</p>
+          ) : (
+            <div className="grid max-h-[65vh] gap-3 overflow-y-auto sm:grid-cols-2 2xl:grid-cols-3">
+              {matches.map((p) => {
+                const available = sellable[p.id] || 0
+                return (
+                  <button key={p.id} onClick={() => addToCart(p)} disabled={available === 0}
+                    className="rounded-2xl bg-white p-4 text-left shadow-sm transition hover:ring-2 hover:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:ring-0">
+                    <p className="font-medium">{p.name}</p>
+                    <p className="text-xs text-slate-400">{p.sku}</p>
+                    <div className="mt-2 flex items-center justify-between">
+                      <span className="font-semibold text-brand-600">{formatPHP(p.sellingPrice)}</span>
+                      <span className={`text-xs ${available === 0 ? 'text-red-600' : 'text-slate-500'}`}>{available === 0 ? 'Not available' : `${available} available`}</span>
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Cart */}
+        <section className="self-start rounded-2xl bg-white p-5 shadow-sm xl:sticky xl:top-20">
+          <h2 className="mb-3 flex items-center gap-2 font-semibold"><ShoppingCart size={18} /> Cart</h2>
+
+          {lines.length === 0 ? (
+            <p className="py-8 text-center text-sm text-slate-500">Cart is empty. Click a product to add it.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {lines.map(({ product, quantity, lineTotal }) => (
+                <li key={product.id} className="py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="text-sm font-medium">{product.name}</p>
+                      <p className="text-xs text-slate-400">{formatPHP(product.sellingPrice)} each</p>
+                    </div>
+                    <button onClick={() => setCart(cart.filter((i) => i.productId !== product.id))} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50" aria-label={`Remove ${product.name}`}><Trash2 size={16} /></button>
+                  </div>
+                  <div className="mt-2 flex items-center justify-between">
+                    <div className="flex items-center gap-1">
+                      <button onClick={() => setQuantity(product.id, quantity - 1)} className="rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50" aria-label="Decrease"><Minus size={14} /></button>
+                      <input type="number" min="1" value={quantity} onChange={(e) => setQuantity(product.id, e.target.value)} className="w-14 rounded-lg border border-slate-300 py-1 text-center text-sm" />
+                      <button onClick={() => setQuantity(product.id, quantity + 1)} className="rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50" aria-label="Increase"><Plus size={14} /></button>
+                    </div>
+                    <span className="font-medium">{formatPHP(lineTotal)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-sm">
+            <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{formatPHP(subtotal)}</span></div>
+
+            <div className="flex gap-2">
+              <select value={discountType} onChange={(e) => setDiscountType(e.target.value)} className={inputClass}>
+                <option value="none">No discount</option>
+                <option value="percent">Discount %</option>
+                <option value="fixed">Discount ₱</option>
+              </select>
+              {discountType !== 'none' && (
+                <input type="number" min="0" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="0" className={inputClass} />
+              )}
+            </div>
+            {discountAmount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span>-{formatPHP(discountAmount)}</span></div>}
+
+            <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{formatPHP(total)}</span></div>
+
+            <div className="flex gap-2">
+              <input type="number" min="0" step="0.01" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="Cash received" className={inputClass} />
+              <button onClick={() => setCash(String(total))} disabled={lines.length === 0} className="whitespace-nowrap rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 disabled:opacity-50">Exact</button>
+            </div>
+            {cash !== '' && !enoughCash && lines.length > 0 && (
+              <p className="text-red-600">Short by {formatPHP(round2(total - cashAmount))}</p>
+            )}
+            <div className="flex justify-between"><span className="text-slate-500">Change</span><span className="font-semibold">{formatPHP(change)}</span></div>
+
+            <button onClick={handleComplete} disabled={!canComplete}
+              className="w-full rounded-lg bg-brand-500 py-3 font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300">
+              Complete sale
+            </button>
+            {lines.length > 0 && (
+              <button onClick={() => { setCart([]); setCash(''); setMessage('') }} className="w-full text-sm text-slate-500 hover:text-red-600">Clear cart</button>
+            )}
+          </div>
+        </section>
+      </div>
+
+      {receipt && (
+        <Modal title="Sale completed" onClose={() => setReceipt(null)}>
+          <Receipt sale={receipt} />
+          <div className="mt-5 flex justify-end gap-2">
+            <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"><Printer size={16} /> Print receipt</button>
+            <button onClick={() => setReceipt(null)} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">New sale</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
