@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
+import { pool, checkDatabase } from './db.js'
 import { requireAuth } from './middleware/auth.js'
 import authRoutes from './routes/auth.js'
 import supplierRoutes from './routes/suppliers.js'
@@ -9,12 +10,36 @@ import inventoryRoutes from './routes/inventory.js'
 import salesRoutes from './routes/sales.js'
 import dashboardRoutes from './routes/dashboard.js'
 
+// ---- Step 1: make sure the .env file has the settings we need ----
+// (DB_PASSWORD is not listed because XAMPP's root user often has an empty password.)
+const required = ['PORT', 'DB_HOST', 'DB_USER', 'DB_NAME', 'JWT_SECRET']
+const missing = required.filter((name) => !process.env[name])
+if (missing.length > 0) {
+  console.error(`Missing settings in backend/.env: ${missing.join(', ')}`)
+  console.error('Copy .env.example to .env and fill in the values.')
+  process.exit(1)
+}
+
 const app = express()
-app.use(cors({ origin: process.env.CLIENT_ORIGIN })) // allow the React app to call us
-app.use(express.json())                              // read JSON sent in requests
+
+// CORS decides which websites may call this API from a browser.
+// CLIENT_ORIGIN can hold several addresses separated by commas.
+const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+app.use(cors({ origin: allowedOrigins }))
+app.use(express.json()) // read JSON sent in requests
 
 // ---- Public routes (no login needed) ----
-app.get('/api/health', (req, res) => res.json({ status: 'ok' }))
+// Health check: also confirms that MySQL is reachable.
+app.get('/api/health', async (req, res) => {
+  try {
+    await pool.query('SELECT 1')
+    res.json({ status: 'ok', database: 'connected' })
+  } catch {
+    res.status(503).json({ status: 'error', database: 'unreachable' })
+  }
+})
 app.use('/api/auth', authRoutes)
 
 // ---- Everything below this line requires a valid token ----
@@ -31,4 +56,38 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ error: err.status ? err.message : 'Server error' })
 })
 
-app.listen(process.env.PORT, () => console.log(`API running on port ${process.env.PORT}`))
+// Plain-language hints for the most common MySQL connection errors.
+const dbHints = {
+  ECONNREFUSED: 'MySQL is not running (start it in XAMPP), or DB_HOST / DB_PORT in .env is wrong.',
+  ER_ACCESS_DENIED_ERROR: 'DB_USER or DB_PASSWORD in .env is wrong.',
+  ER_BAD_DB_ERROR: 'The database in DB_NAME does not exist yet. Run schema.sql first.',
+}
+
+// ---- Step 2: check MySQL, then start listening ----
+async function start() {
+  try {
+    const missingTables = await checkDatabase()
+    if (missingTables.length > 0) {
+      console.error(`Database "${process.env.DB_NAME}" is missing tables: ${missingTables.join(', ')}`)
+      console.error('Run schema.sql in phpMyAdmin first.')
+      process.exit(1)
+    }
+  } catch (err) {
+    console.error(`Cannot connect to MySQL (${err.code || err.message}).`)
+    if (dbHints[err.code]) console.error(dbHints[err.code])
+    process.exit(1)
+  }
+
+  const server = app.listen(process.env.PORT, () => {
+    console.log(`MySQL connected (database: ${process.env.DB_NAME})`)
+    console.log(`API running on port ${process.env.PORT}`)
+  })
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') console.error(`Port ${process.env.PORT} is already in use. Close the other server or change PORT in .env.`)
+    else console.error(err)
+    process.exit(1)
+  })
+}
+
+start()
