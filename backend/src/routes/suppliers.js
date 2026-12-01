@@ -1,0 +1,37 @@
+import { Router } from 'express'
+import { pool } from '../db.js'
+import { wrap, HttpError } from '../middleware/auth.js'
+
+const router = Router()
+
+// The only columns a request is allowed to write.
+const fields = ['name', 'contact_person', 'phone', 'email', 'address']
+const pick = (body) =>
+  Object.fromEntries(fields.filter((f) => body[f] !== undefined).map((f) => [f, body[f]]))
+
+// GET /api/suppliers  -> list all
+router.get('/', wrap(async (req, res) => {
+  const [rows] = await pool.query('SELECT * FROM suppliers ORDER BY name')
+  res.json(rows)
+}))
+
+// POST /api/suppliers  -> add one
+router.post('/', wrap(async (req, res) => {
+  if (!req.body.name) throw new HttpError(400, 'Supplier name is required')
+  const [result] = await pool.query('INSERT INTO suppliers SET ?', [pick(req.body)])
+  res.status(201).json({ id: result.insertId })
+}))
+
+// PUT /api/suppliers/:id  -> edit one
+router.put('/:id', wrap(async (req, res) => {
+  await pool.query('UPDATE suppliers SET ? WHERE id = ?', [pick(req.body), req.params.id])
+  res.json({ ok: true })
+}))
+
+// DELETE /api/suppliers/:id  -> remove one
+router.delete('/:id', wrap(async (req, res) => {
+  await pool.query('DELETE FROM suppliers WHERE id = ?', [req.params.id])
+  res.json({ ok: true })
+}))
+
+export default router
