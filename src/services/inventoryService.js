@@ -1,0 +1,50 @@
+import api from './api.js'
+
+// The backend writes expiry statuses with capital letters; the frontend uses short codes.
+const statusCode = {
+  Expired: 'expired',
+  'Expiring Soon': 'soon',
+  Warning: 'warning',
+  Safe: 'safe',
+}
+
+// Batches that still have stock, earliest expiry first (FEFO order).
+export async function getBatches() {
+  const { data } = await api.get('/inventory/batches')
+  return data.map((b) => ({
+    id: b.id,
+    productId: b.product_id,
+    productName: b.product_name,
+    sku: b.sku,
+    batchNo: b.batch_code || '',
+    quantity: b.quantity,
+    expiryDate: b.expiry_date,
+    daysLeft: b.days_left,
+    status: statusCode[b.status],
+  }))
+}
+
+// Stock in: always creates a new batch.
+export async function stockIn({ productId, quantity, expiryDate, batchNo, note }) {
+  const { data } = await api.post('/inventory/stock-in', {
+    productId,
+    quantity,
+    expiryDate,
+    batchCode: batchNo || undefined,
+    note: note || undefined,
+  })
+  return data.batchId
+}
+
+// Adjustment: set one batch to the counted quantity.
+export async function adjustBatch({ batchId, newQuantity, note }) {
+  await api.post('/inventory/adjust', { batchId, newQuantity, note: note || undefined })
+}
+
+// Stock movement history (latest 100).
+export async function getMovements() {
+  const { data } = await api.get('/inventory/movements')
+  return data
+}
+
+// Stock out has no backend endpoint yet (waiting for your decision).
