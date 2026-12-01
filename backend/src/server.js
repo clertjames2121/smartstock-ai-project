@@ -42,13 +42,17 @@ app.get('/api/health', async (req, res) => {
 })
 app.use('/api/auth', authRoutes)
 
-// ---- Everything below this line requires a valid token ----
-app.use('/api', requireAuth)
-app.use('/api/suppliers', supplierRoutes)
-app.use('/api/products', productRoutes)
-app.use('/api/inventory', inventoryRoutes)
-app.use('/api/sales', salesRoutes)
-app.use('/api/dashboard', dashboardRoutes)
+// ---- Protected routes: each one needs a valid token (requireAuth) ----
+app.use('/api/suppliers', requireAuth, supplierRoutes)
+app.use('/api/products', requireAuth, productRoutes)
+app.use('/api/inventory', requireAuth, inventoryRoutes)
+app.use('/api/sales', requireAuth, salesRoutes)
+app.use('/api/dashboard', requireAuth, dashboardRoutes)
+
+// Any other /api address does not exist
+app.use('/api', (req, res) => {
+  res.status(404).json({ error: 'Route not found' })
+})
 
 // ---- Central error handler ----
 app.use((err, req, res, next) => {

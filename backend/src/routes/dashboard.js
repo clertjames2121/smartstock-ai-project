@@ -24,7 +24,7 @@ router.get('/', wrap(async (req, res) => {
     `SELECT p.id, p.name, p.reorder_level, COALESCE(SUM(b.quantity), 0) AS stock
      FROM products p
      LEFT JOIN batches b ON b.product_id = p.id
-     GROUP BY p.id
+     GROUP BY p.id, p.name, p.reorder_level
      HAVING stock <= p.reorder_level`
   )
 
@@ -52,7 +52,7 @@ router.get('/', wrap(async (req, res) => {
     `SELECT p.name, SUM(si.quantity) AS sold
      FROM sale_items si
      JOIN products p ON p.id = si.product_id
-     GROUP BY p.id
+     GROUP BY p.id, p.name
      ORDER BY sold DESC
      LIMIT 5`
   )

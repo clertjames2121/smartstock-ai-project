@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { wrap, HttpError } from '../middleware/auth.js'
+import { isNumber, isWholeNumber } from '../validate.js'
 
 const router = Router()
 
@@ -10,9 +11,26 @@ const money = (n) => Math.round(n * 100) / 100
 // POST /api/sales
 // body: { items: [{ productId, quantity }], discount, cashReceived }
 router.post('/', wrap(async (req, res) => {
-  const { items, discount = 0, cashReceived } = req.body
+  const { items } = req.body
   if (!Array.isArray(items) || items.length === 0) {
     throw new HttpError(400, 'Cart is empty')
+  }
+
+  // Check the numbers BEFORE touching the database.
+  const discount = req.body.discount === undefined ? 0 : req.body.discount
+  const cashReceived = req.body.cashReceived
+  if (!isNumber(discount) || Number(discount) < 0) throw new HttpError(400, 'Invalid discount')
+  if (!isNumber(cashReceived)) throw new HttpError(400, 'cashReceived is required')
+
+  // If the same product appears twice in the cart, add the quantities together.
+  // This way every product is processed once and the same batch can't be used twice.
+  const cart = {}
+  for (const { productId, quantity } of items) {
+    if (!isWholeNumber(productId)) throw new HttpError(400, 'Each item needs a valid productId')
+    if (!isWholeNumber(quantity) || Number(quantity) <= 0) {
+      throw new HttpError(400, 'Quantity must be a whole number more than 0')
+    }
+    cart[productId] = (cart[productId] || 0) + Number(quantity)
   }
 
   // The whole sale is ONE transaction: if anything fails, nothing is saved.
@@ -23,9 +41,7 @@ router.post('/', wrap(async (req, res) => {
     let subtotal = 0
     const lines = [] // one entry per batch we take stock from
 
-    for (const { productId, quantity } of items) {
-      if (!(quantity > 0)) throw new HttpError(400, 'Quantity must be more than 0')
-
+    for (const [productId, quantity] of Object.entries(cart)) {
       const [[product]] = await conn.query('SELECT * FROM products WHERE id = ?', [productId])
       if (!product) throw new HttpError(404, `Product ${productId} not found`)
 
@@ -55,10 +71,10 @@ router.post('/', wrap(async (req, res) => {
     }
 
     subtotal = money(subtotal)
-    const total = money(subtotal - discount)
-    if (discount < 0 || total < 0) throw new HttpError(400, 'Invalid discount')
-    if (!(cashReceived >= total)) throw new HttpError(400, 'Cash received is less than the total')
-    const change = money(cashReceived - total)
+    const total = money(subtotal - Number(discount))
+    if (total < 0) throw new HttpError(400, 'Discount is bigger than the subtotal')
+    if (Number(cashReceived) < total) throw new HttpError(400, 'Cash received is less than the total')
+    const change = money(Number(cashReceived) - total)
 
     const receiptNo = 'RCP-' + Date.now()
     const [sale] = await conn.query(

@@ -17,20 +17,25 @@ router.get('/', wrap(async (req, res) => {
 
 // POST /api/suppliers  -> add one
 router.post('/', wrap(async (req, res) => {
-  if (!req.body.name) throw new HttpError(400, 'Supplier name is required')
+  if (!req.body.name || String(req.body.name).trim() === '') throw new HttpError(400, 'Supplier name is required')
   const [result] = await pool.query('INSERT INTO suppliers SET ?', [pick(req.body)])
   res.status(201).json({ id: result.insertId })
 }))
 
 // PUT /api/suppliers/:id  -> edit one
 router.put('/:id', wrap(async (req, res) => {
-  await pool.query('UPDATE suppliers SET ? WHERE id = ?', [pick(req.body), req.params.id])
+  const data = pick(req.body)
+  if (Object.keys(data).length === 0) throw new HttpError(400, 'Nothing to update')
+  if (data.name !== undefined && String(data.name).trim() === '') throw new HttpError(400, 'Supplier name cannot be empty')
+  const [result] = await pool.query('UPDATE suppliers SET ? WHERE id = ?', [data, req.params.id])
+  if (result.affectedRows === 0) throw new HttpError(404, 'Supplier not found')
   res.json({ ok: true })
 }))
 
 // DELETE /api/suppliers/:id  -> remove one
 router.delete('/:id', wrap(async (req, res) => {
-  await pool.query('DELETE FROM suppliers WHERE id = ?', [req.params.id])
+  const [result] = await pool.query('DELETE FROM suppliers WHERE id = ?', [req.params.id])
+  if (result.affectedRows === 0) throw new HttpError(404, 'Supplier not found')
   res.json({ ok: true })
 }))
 

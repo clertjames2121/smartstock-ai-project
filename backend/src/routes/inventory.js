@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
 import { wrap, HttpError } from '../middleware/auth.js'
+import { isWholeNumber, isDate } from '../validate.js'
 
 const router = Router()
 
@@ -31,6 +32,8 @@ router.post('/stock-in', wrap(async (req, res) => {
   if (!productId || !(quantity > 0) || !expiryDate) {
     throw new HttpError(400, 'productId, quantity (more than 0) and expiryDate are required')
   }
+  if (!isWholeNumber(quantity)) throw new HttpError(400, 'quantity must be a whole number')
+  if (!isDate(expiryDate)) throw new HttpError(400, 'expiryDate must be a real date like 2026-12-31')
 
   // A transaction makes the batch row and the history row save together, or not at all.
   const conn = await pool.getConnection()
@@ -62,6 +65,7 @@ router.post('/adjust', wrap(async (req, res) => {
   if (!batchId || !(newQuantity >= 0)) {
     throw new HttpError(400, 'batchId and newQuantity (0 or more) are required')
   }
+  if (!isWholeNumber(newQuantity)) throw new HttpError(400, 'newQuantity must be a whole number')
 
   const conn = await pool.getConnection()
   try {
