@@ -1,0 +1,86 @@
+# SmartStock AI API
+
+Base URL: `http://localhost:4000/api`
+
+All routes except `/health` and `/auth/login` need this header:
+`Authorization: Bearer <token>`
+
+Send JSON bodies with `Content-Type: application/json`.
+Errors look like `{ "error": "message" }` with status 400, 401, 404, 409 or 500.
+
+## Auth
+**POST /auth/login**
+Body: `{ "email": "admin@smartstock.com", "password": "admin123" }`
+Returns: `{ "token": "...", "admin": { "name": "Admin Owner", "username": "admin@smartstock.com" } }`
+Token lasts 8 hours. Wrong login returns 401.
+
+## Dashboard
+**GET /dashboard**
+Returns:
+```
+{
+  "totalProducts": 1,
+  "totalStock": 22,
+  "today": { "transactions": 1, "revenue": "1900.00" },
+  "lowStock": [{ "id": 1, "name": "...", "reorder_level": 15, "stock": "8" }],
+  "expiring": [{ "id": 3, "name": "...", "batch_code": "C", "quantity": 5, "expiry_date": "2026-12-04", "days_left": 3 }],
+  "salesLast7Days": [{ "day": "2026-12-01", "sales": "1900.00" }],
+  "bestSellers": [{ "name": "...", "sold": "25" }],
+  "recentTransactions": [{ "id": 1, "receipt_no": "RCP-...", "total": "1900.00", "created_at": "..." }]
+}
+```
+Note: MySQL sums can arrive as strings. Convert with `Number(...)` before charts.
+
+## Products
+**GET /products?q=milk&category=Dairy** (both filters optional)
+Returns a list of:
+`{ id, name, sku, category, cost_price, selling_price, reorder_level, supplier_id, stock, nearest_expiry }`
+`stock` is the total of all batches.
+
+**POST /products**
+Body: `{ "name": "Fresh Milk 1L", "sku": "MILK001", "category": "Dairy", "cost_price": 55, "selling_price": 75, "reorder_level": 15, "supplier_id": 1 }`
+Required: name, sku, selling_price. Returns `{ "id": 1 }`. Duplicate SKU returns 409.
+
+**PUT /products/:id**
+Body: any of the fields above. Returns `{ "ok": true }`.
+
+**DELETE /products/:id**
+Returns `{ "ok": true }`. A product with sales history returns 409.
+
+## Suppliers
+**GET /suppliers** returns a list of `{ id, name, contact_person, phone, email, address }`.
+**POST /suppliers** body: those fields (name required). Returns `{ "id": 1 }`.
+**PUT /suppliers/:id** body: any of those fields. Returns `{ "ok": true }`.
+**DELETE /suppliers/:id** returns `{ "ok": true }`.
+
+## Inventory (batches)
+**GET /inventory/batches?status=Warning**
+status is optional: Expired, Expiring Soon, Warning or Safe.
+Returns, earliest expiry first, a list of:
+`{ id, product_id, batch_code, quantity, expiry_date, product_name, sku, days_left, status }`
+Status rules: below 0 days = Expired, 0 to 7 = Expiring Soon, 8 to 30 = Warning, over 30 = Safe.
+
+**POST /inventory/stock-in**
+Body: `{ "productId": 1, "quantity": 20, "expiryDate": "2026-12-20", "batchCode": "A", "note": "Delivery" }`
+Required: productId, quantity (more than 0), expiryDate. Returns `{ "batchId": 1 }`.
+
+**POST /inventory/adjust**
+Body: `{ "batchId": 1, "newQuantity": 17, "note": "3 damaged" }`
+Returns `{ "ok": true }`.
+
+**GET /inventory/movements** returns the latest 100:
+`{ id, product_id, batch_id, type, quantity, note, created_at, product_name }`
+type is `in`, `adjust` or `sale`. Negative quantity means stock removed.
+
+## Sales (POS)
+**POST /sales**
+Body: `{ "items": [{ "productId": 1, "quantity": 25 }], "discount": 50, "cashReceived": 2000 }`
+Returns: `{ "saleId": 1, "receiptNo": "RCP-...", "subtotal": 1950, "discount": 50, "total": 1900, "cashReceived": 2000, "change": 100 }`
+Stock is taken from the earliest-expiring batches first (FEFO). Expired batches are never sold.
+Errors (400): empty cart, not enough sellable stock, cash less than total.
+
+**GET /sales?from=2026-12-01&to=2026-12-31** (dates optional) returns a list of sales.
+**GET /sales/:id** returns one sale plus `items: [{ product_id, name, batch_id, quantity, unit_price }]` for the receipt.
+
+## Not built yet
+Reports, settings, AI forecasting, barcode lookup.
