@@ -1,8 +1,11 @@
 import { NavLink } from 'react-router-dom'
 import { PackageCheck, X } from 'lucide-react'
 import { navItems } from '../data/navigation.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 export default function Sidebar({ open, onClose }) {
+  const { admin } = useAuth()
+  const visibleItems = navItems.filter((item) => item.roles.includes(admin?.role)) // only what this role may open
   return (
     <>
       {/* Dark overlay behind the drawer on mobile */}
@@ -24,7 +27,7 @@ export default function Sidebar({ open, onClose }) {
         </div>
 
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {navItems.map(({ label, path, icon: Icon, ready }) => (
+          {visibleItems.map(({ label, path, icon: Icon, ready }) => (
             <NavLink
               key={path}
               to={path}

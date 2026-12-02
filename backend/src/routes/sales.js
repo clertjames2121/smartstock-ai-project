@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
-import { wrap, HttpError } from '../middleware/auth.js'
+import { wrap, HttpError, requireRole } from '../middleware/auth.js'
 import { isNumber, isWholeNumber } from '../validate.js'
 
 const router = Router()
@@ -111,7 +111,7 @@ router.post('/', wrap(async (req, res) => {
 }))
 
 // GET /api/sales?from=2026-12-01&to=2026-12-31  -> transaction history
-router.get('/', wrap(async (req, res) => {
+router.get('/', requireRole('admin'), wrap(async (req, res) => {
   const { from = '1970-01-01', to = '2999-12-31' } = req.query
   const [rows] = await pool.query(
     'SELECT * FROM sales WHERE DATE(created_at) BETWEEN ? AND ? ORDER BY id DESC LIMIT 200',

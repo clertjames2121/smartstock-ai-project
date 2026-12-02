@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PackageCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { getErrorMessage } from '../services/api.js'
 
 export default function Login() {
   const { login } = useAuth()
@@ -9,11 +10,20 @@ export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault() // stop the browser from reloading the page
-    if (login(email, password)) navigate('/dashboard')
-    else setError('Incorrect email or password.')
+    setError('')
+    setLoading(true)
+    try {
+      await login(email, password) // asks the real backend
+      navigate('/dashboard')
+    } catch (err) {
+      setError(err.isAppError ? err.message : getErrorMessage(err)) // e.g. "Invalid email or password" or "Cannot reach the server..."
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -39,14 +49,10 @@ export default function Login() {
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100" />
           </label>
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
-          <button type="submit" className="w-full rounded-lg bg-brand-500 py-2.5 font-medium text-white hover:bg-brand-600">
-            Sign in
+          <button type="submit" disabled={loading} className="w-full rounded-lg bg-brand-500 py-2.5 font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
+            {loading ? 'Signing in...' : 'Sign in'}
           </button>
         </form>
-
-        <p className="mt-5 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-          Demo login: <b>admin@smartstock.com</b> / <b>admin123</b>
-        </p>
       </div>
     </div>
   )

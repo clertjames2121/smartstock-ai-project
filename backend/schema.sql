@@ -5,7 +5,8 @@ CREATE TABLE admin (
   id INT AUTO_INCREMENT PRIMARY KEY,
   username VARCHAR(100) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  name VARCHAR(100) NOT NULL
+  name VARCHAR(100) NOT NULL,
+  role ENUM('admin','staff') NOT NULL DEFAULT 'staff' -- staff = least access, the safe default
 );
 
 CREATE TABLE suppliers (

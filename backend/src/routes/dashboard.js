@@ -1,12 +1,12 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
-import { wrap } from '../middleware/auth.js'
+import { wrap, requireRole } from '../middleware/auth.js'
 
 const router = Router()
 
 // GET /api/dashboard
 // Everything the dashboard cards, charts and alerts need, in one request.
-router.get('/', wrap(async (req, res) => {
+router.get('/', requireRole('admin'), wrap(async (req, res) => {
   // Total products and total units in stock
   const [[counts]] = await pool.query(
     `SELECT (SELECT COUNT(*) FROM products) AS totalProducts,

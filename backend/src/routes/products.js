@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
-import { wrap, HttpError } from '../middleware/auth.js'
+import { wrap, HttpError, requireRole } from '../middleware/auth.js'
 import { isNumber, isWholeNumber } from '../validate.js'
 
 const router = Router()
@@ -66,7 +66,7 @@ router.get('/', wrap(async (req, res) => {
 }))
 
 // POST /api/products  -> add one
-router.post('/', wrap(async (req, res) => {
+router.post('/', requireRole('admin'), wrap(async (req, res) => {
   const { name, sku, selling_price } = req.body
   if (!name || !sku || selling_price === undefined) {
     throw new HttpError(400, 'name, sku and selling_price are required')
@@ -82,7 +82,7 @@ router.post('/', wrap(async (req, res) => {
 }))
 
 // PUT /api/products/:id  -> edit one
-router.put('/:id', wrap(async (req, res) => {
+router.put('/:id', requireRole('admin'), wrap(async (req, res) => {
   const data = pick(req.body)
   if (Object.keys(data).length === 0) throw new HttpError(400, 'Nothing to update')
   checkProduct(data)
@@ -97,7 +97,7 @@ router.put('/:id', wrap(async (req, res) => {
 }))
 
 // DELETE /api/products/:id
-router.delete('/:id', wrap(async (req, res) => {
+router.delete('/:id', requireRole('admin'), wrap(async (req, res) => {
   try {
     const [result] = await pool.query('DELETE FROM products WHERE id = ?', [req.params.id])
     if (result.affectedRows === 0) throw new HttpError(404, 'Product not found')

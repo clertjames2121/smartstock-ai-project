@@ -1,6 +1,6 @@
 import { Router } from 'express'
 import { pool } from '../db.js'
-import { wrap, HttpError } from '../middleware/auth.js'
+import { wrap, HttpError, requireRole } from '../middleware/auth.js'
 import { isWholeNumber, isDate } from '../validate.js'
 
 const router = Router()
@@ -27,7 +27,7 @@ router.get('/batches', wrap(async (req, res) => {
 
 // POST /api/inventory/stock-in
 // body: { productId, quantity, expiryDate, batchCode?, note? }
-router.post('/stock-in', wrap(async (req, res) => {
+router.post('/stock-in', requireRole('admin'), wrap(async (req, res) => {
   const { productId, quantity, expiryDate, batchCode, note } = req.body
   if (!productId || !(quantity > 0) || !expiryDate) {
     throw new HttpError(400, 'productId, quantity (more than 0) and expiryDate are required')
@@ -60,7 +60,7 @@ router.post('/stock-in', wrap(async (req, res) => {
 
 // POST /api/inventory/adjust   (damaged goods, recount, etc.)
 // body: { batchId, newQuantity, note? }
-router.post('/adjust', wrap(async (req, res) => {
+router.post('/adjust', requireRole('admin'), wrap(async (req, res) => {
   const { batchId, newQuantity, note } = req.body
   if (!batchId || !(newQuantity >= 0)) {
     throw new HttpError(400, 'batchId and newQuantity (0 or more) are required')
