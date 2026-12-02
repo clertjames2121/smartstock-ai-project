@@ -95,11 +95,14 @@ router.post('/stock-in', requireRole('admin'), wrap(async (req, res) => {
 }))
 
 // POST /api/inventory/stock-out
-// body: { productId, quantity, reason, note? }
+// body: { productId, quantity, reason, note?, batchId? }
 // FEFO: takes from the batch that expires first, then the next one, and so on.
-// Expired batches are skipped, unless the reason is "Expired / disposed".
+// Which batches may be used depends on the reason:
+//   - "Expired / disposed" -> ONLY expired batches (usable stock is never thrown away)
+//   - any other reason     -> only batches that are NOT expired
+// batchId is optional: when given, only that one batch is used (the Dispose button does this).
 router.post('/stock-out', requireRole('admin'), wrap(async (req, res) => {
-  const { productId, quantity, reason, note } = req.body
+  const { productId, quantity, reason, note, batchId } = req.body
   if (!productId || quantity === undefined || !reason) {
     throw new HttpError(400, 'productId, quantity and reason are required')
   }
@@ -107,7 +110,8 @@ router.post('/stock-out', requireRole('admin'), wrap(async (req, res) => {
   checkQuantity(quantity, 'quantity', 1)
   if (!stockOutReasons.includes(reason)) throw new HttpError(400, 'Invalid reason')
   checkText(note, 'Note', 150)
-  const includeExpired = reason === REASON_EXPIRED
+  if (batchId !== undefined) checkId(batchId, 'batchId')
+  const onlyExpired = reason === REASON_EXPIRED
   const movementNote = (note || '').trim() ? `${reason}: ${note.trim()}` : reason
 
   const conn = await pool.getConnection()
@@ -117,18 +121,34 @@ router.post('/stock-out', requireRole('admin'), wrap(async (req, res) => {
     const [[product]] = await conn.query('SELECT id FROM products WHERE id = ?', [productId])
     if (!product) throw new HttpError(404, 'Product not found')
 
+    // If one batch was chosen, it must belong to this product.
+    if (batchId !== undefined) {
+      const [[chosen]] = await conn.query('SELECT id FROM batches WHERE id = ? AND product_id = ?', [batchId, productId])
+      if (!chosen) throw new HttpError(404, 'Batch not found for this product')
+    }
+
+    // Build the rules for which batches may be used (see the comment above the route).
+    let rules = onlyExpired ? 'AND expiry_date < CURDATE()' : 'AND expiry_date >= CURDATE()'
+    const params = [productId]
+    if (batchId !== undefined) {
+      rules += ' AND id = ?'
+      params.push(batchId)
+    }
+
     // FOR UPDATE locks these rows, so two requests can't take the same stock.
     const [batches] = await conn.query(
       `SELECT * FROM batches
-       WHERE product_id = ? AND quantity > 0 ${includeExpired ? '' : 'AND expiry_date >= CURDATE()'}
+       WHERE product_id = ? AND quantity > 0 ${rules}
        ORDER BY expiry_date ASC
        FOR UPDATE`,
-      [productId]
+      params
     )
 
     const available = batches.reduce((sum, b) => sum + b.quantity, 0)
     if (Number(quantity) > available) {
-      throw new HttpError(400, `Only ${available} unit(s) available${includeExpired ? '' : ' (expired batches excluded)'}.`)
+      throw new HttpError(400, onlyExpired
+        ? `Only ${available} expired unit(s) available to dispose.`
+        : `Only ${available} unit(s) available (expired batches excluded).`)
     }
 
     // Take from the first batch; when it runs out, continue with the next one.

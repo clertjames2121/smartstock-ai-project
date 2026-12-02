@@ -1,6 +1,7 @@
-// Date helpers + expiration status rules (rule-based, NOT AI).
-// Dates are stored as 'YYYY-MM-DD' strings so they are easy to save in LocalStorage and MySQL later.
-const MS_PER_DAY = 86400000
+// Date helpers + labels for the expiration statuses (rule-based, NOT AI).
+// Dates are 'YYYY-MM-DD' strings, the same format MySQL sends.
+// The status itself (expired / soon / warning / safe) is worked out by the BACKEND in
+// backend/src/routes/inventory.js (expired < 0 days, soon <= 7, warning <= 30, otherwise safe).
 
 const pad = (n) => String(n).padStart(2, '0')
 const parseDate = (text) => {
@@ -13,21 +14,6 @@ export function addDays(n) {
   const d = new Date()
   d.setDate(d.getDate() + n)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-
-// Days from today until the expiry date. Negative = already expired.
-export function getDaysLeft(expiryDate) {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  return Math.round((parseDate(expiryDate) - today) / MS_PER_DAY)
-}
-
-// Thresholds: expired < 0, expiring soon <= 7, warning <= 30, otherwise safe.
-export function getExpiryStatus(daysLeft) {
-  if (daysLeft < 0) return 'expired'
-  if (daysLeft <= 7) return 'soon'
-  if (daysLeft <= 30) return 'warning'
-  return 'safe'
 }
 
 export const expiryStatusStyle = {

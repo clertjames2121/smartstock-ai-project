@@ -67,12 +67,16 @@ If batchCode is empty, the backend makes one for that product (B-001, B-002...).
 Returns `{ "batchId": 1, "batchCode": "A" }`. Errors: 400 (bad values), 404 (product not found).
 
 **POST /inventory/stock-out** (admin only)
-Body: `{ "productId": 1, "quantity": 5, "reason": "Damaged", "note": "Dropped box" }`
-reason must be one of: `Sold / used`, `Damaged`, `Expired / disposed`, `Other`.
-Stock is taken from the earliest-expiring batches first (FEFO). Expired batches are skipped,
-unless the reason is `Expired / disposed`. One history row is written for every batch used.
-Returns `{ "ok": true, "batchesUsed": 2 }`.
-Errors: 400 (bad values, or "Only 3 unit(s) available"), 404 (product not found). Nothing changes on an error.
+Body: `{ "productId": 1, "quantity": 5, "reason": "Damaged", "note": "Dropped box", "batchId": 7 }`
+reason must be one of: `Sold / used`, `Damaged`, `Expired / disposed`, `Other`. `note` and `batchId` are optional.
+Stock is taken from the earliest-expiring batches first (FEFO). Which batches may be used depends on the reason:
+- `Expired / disposed` uses ONLY expired batches, so usable stock is never thrown away.
+- every other reason uses only batches that are NOT expired.
+
+If `batchId` is given, only that one batch is used (the Dispose button on the Expiration page does this).
+One history row is written for every batch used. Returns `{ "ok": true, "batchesUsed": 2 }`.
+Errors: 400 (bad values, or "Only 3 expired unit(s) available to dispose." / "Only 3 unit(s) available (expired batches excluded)."),
+404 (product not found, or the batch does not belong to that product). Nothing changes on an error.
 
 **POST /inventory/adjust** (admin only)
 Body: `{ "batchId": 1, "newQuantity": 17, "note": "3 damaged" }`

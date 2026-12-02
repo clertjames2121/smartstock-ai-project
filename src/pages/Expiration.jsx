@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Search, SlidersHorizontal } from 'lucide-react'
-import { useBatchList, useInventory } from '../context/InventoryContext.jsx'
+import { Search, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext.jsx'
+import { REASON_EXPIRED, useBatchList, useInventory } from '../context/InventoryContext.jsx'
+import { getErrorMessage } from '../services/api.js'
 import { describeDaysLeft, expiryStatusStyle, formatDate } from '../utils/expiry.js'
 import Modal from '../components/Modal.jsx'
 import { AdjustForm } from '../components/InventoryForms.jsx'
@@ -9,10 +11,15 @@ const statuses = ['expired', 'soon', 'warning', 'safe']
 
 export default function Expiration() {
   const batches = useBatchList() // already sorted: earliest expiry first (FEFO)
-  const { loading, error, reload, adjustBatch } = useInventory()
+  const { loading, error, reload, adjustBatch, stockOut } = useInventory()
+  const { admin } = useAuth()
+  const canEdit = admin?.role === 'admin' // Staff can look, but only Admin may adjust or dispose (the backend checks this too)
   const [status, setStatus] = useState('All')
   const [search, setSearch] = useState('')
   const [adjusting, setAdjusting] = useState(null)
+  const [disposing, setDisposing] = useState(null) // the expired batch waiting for confirmation
+  const [disposeError, setDisposeError] = useState('')
+  const [disposeSaving, setDisposeSaving] = useState(false)
 
   const counts = Object.fromEntries(statuses.map((s) => [s, batches.filter((b) => b.status === s).length]))
   const visible = batches.filter((b) => {
@@ -23,6 +30,21 @@ export default function Expiration() {
 
   // AdjustForm shows the error if the backend refuses; the window closes only when it was saved.
   const handleAdjust = async (data) => { await adjustBatch(data); setAdjusting(null) }
+
+  // Dispose = remove the WHOLE expired batch. The backend only allows this for expired batches.
+  const startDispose = (batch) => { setDisposeError(''); setDisposing(batch) }
+  const confirmDispose = async () => {
+    setDisposeError('')
+    setDisposeSaving(true)
+    try {
+      await stockOut({ productId: disposing.productId, batchId: disposing.id, quantity: disposing.quantity, reason: REASON_EXPIRED })
+      setDisposing(null)
+    } catch (err) {
+      setDisposeError(getErrorMessage(err))
+      reload() // the stock may have changed since this page loaded, so show the current numbers
+    }
+    setDisposeSaving(false)
+  }
 
   return (
     <div className="space-y-6">
@@ -78,7 +100,7 @@ export default function Expiration() {
                 <th className="px-4 py-3 font-medium">Expiry date</th>
                 <th className="px-4 py-3 font-medium">Remaining</th>
                 <th className="px-4 py-3 font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium">Adjust</th>
+                {canEdit && <th className="px-4 py-3 text-right font-medium">Actions</th>}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -90,15 +112,40 @@ export default function Expiration() {
                   <td className="px-4 py-3">{formatDate(b.expiryDate)}</td>
                   <td className="px-4 py-3 text-slate-500">{describeDaysLeft(b.daysLeft)}</td>
                   <td className="px-4 py-3"><span className={`rounded-full px-2 py-0.5 text-xs ${expiryStatusStyle[b.status].className}`}>{expiryStatusStyle[b.status].label}</span></td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => setAdjusting(b)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={`Adjust ${b.productName} ${b.batchNo}`}><SlidersHorizontal size={16} /></button>
-                  </td>
+                  {canEdit && (
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button onClick={() => setAdjusting(b)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={`Adjust ${b.productName} ${b.batchNo}`}><SlidersHorizontal size={16} /></button>
+                        {b.status === 'expired' && (
+                          <button onClick={() => startDispose(b)} className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50" aria-label={`Dispose ${b.productName} ${b.batchNo}`}><Trash2 size={14} /> Dispose</button>
+                        )}
+                      </div>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         )}
       </div>
+
+      {disposing && (
+        <Modal title="Dispose expired batch" onClose={() => setDisposing(null)}>
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Remove all <b>{disposing.quantity} unit(s)</b> of <b>{disposing.productName}</b> (batch {disposing.batchNo}, expired {formatDate(disposing.expiryDate)})?
+              The stock is taken out and recorded in the movement history as "Expired / disposed". This cannot be undone.
+            </p>
+            {disposeError && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{disposeError}</p>}
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setDisposing(null)} disabled={disposeSaving} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-60">Cancel</button>
+              <button onClick={confirmDispose} disabled={disposeSaving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60">
+                {disposeSaving ? 'Disposing...' : 'Dispose batch'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
 
       {adjusting && (
         <Modal title="Adjust batch quantity" onClose={() => setAdjusting(null)}>

@@ -37,12 +37,14 @@ export async function stockIn({ productId, quantity, expiryDate, batchNo, note }
 }
 
 // Stock out: the backend takes the stock from the earliest-expiring batches first (FEFO).
-export async function stockOut({ productId, quantity, reason, note }) {
+// batchId is optional: when given, only that one batch is used (the Dispose button does this).
+export async function stockOut({ productId, quantity, reason, note, batchId }) {
   await api.post('/inventory/stock-out', {
     productId,
     quantity,
     reason,
     note: note || undefined,
+    batchId: batchId || undefined,
   })
 }
 
