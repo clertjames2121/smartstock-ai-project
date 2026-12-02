@@ -1,8 +1,7 @@
 import { useMemo, useState } from 'react'
 import { PackagePlus, Pencil, Search, Trash2 } from 'lucide-react'
 import { useProducts } from '../context/ProductContext.jsx'
-import { useProductsWithStock } from '../context/InventoryContext.jsx'
-import { useSuppliers } from '../context/SupplierContext.jsx'
+import { getErrorMessage } from '../services/api.js'
 import { categories } from '../data/initialProducts.js'
 import { getStockStatus, stockStatusStyle } from '../utils/stock.js'
 import { formatPHP } from '../utils/format.js'
@@ -11,10 +10,10 @@ import ConfirmDialog from '../components/ConfirmDialog.jsx'
 import ProductForm from '../components/ProductForm.jsx'
 
 export default function Products() {
-  const { loading, addProduct, updateProduct, deleteProduct } = useProducts()
-  const products = useProductsWithStock() // stock now comes from batches (Inventory page)
-  const { suppliers } = useSuppliers()
-  const supplierName = (p) => suppliers.find((s) => s.id === p.supplierId)?.name
+  // Products and their stock (added up from batches) come from the backend.
+  const { products, loading, error, reload, addProduct, updateProduct, deleteProduct } = useProducts()
+  const [actionError, setActionError] = useState('') // message when a delete is refused
+  const [busy, setBusy] = useState(false)
   const [search, setSearch] = useState('')
   const [category, setCategory] = useState('All')
   const [status, setStatus] = useState('All')
@@ -31,10 +30,25 @@ export default function Products() {
     )
   }, [products, search, category, status])
 
-  const handleSave = (data) => {
-    if (editing.id) updateProduct(editing.id, data)
-    else addProduct(data)
+  // If the backend refuses, this throws and the form shows the message (the form stays open).
+  const handleSave = async (data) => {
+    if (editing.id) await updateProduct(editing.id, data)
+    else await addProduct(data)
     setEditing(null)
+  }
+
+  const handleDelete = async () => {
+    if (busy) return // ignore a second click while the first delete is running
+    setBusy(true)
+    setActionError('')
+    try {
+      await deleteProduct(deleting.id)
+    } catch (err) {
+      setActionError(getErrorMessage(err)) // e.g. "Product has sales history and cannot be deleted"
+    } finally {
+      setBusy(false)
+      setDeleting(null)
+    }
   }
 
   const selectClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500'
@@ -50,6 +64,19 @@ export default function Products() {
           <PackagePlus size={18} /> Add product
         </button>
       </div>
+
+      {error && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>Could not load products: {error}</span>
+          <button onClick={reload} className="rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
+        </div>
+      )}
+      {actionError && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>{actionError}</span>
+          <button onClick={() => setActionError('')} className="font-medium hover:underline">Dismiss</button>
+        </div>
+      )}
 
       {/* Search and filters */}
       <div className="flex flex-wrap gap-3">
@@ -101,7 +128,7 @@ export default function Products() {
                       <p className="font-medium">{p.name}</p>
                       <p className="text-xs text-slate-400">{p.sku}</p>
                     </td>
-                    <td className="px-4 py-3">{p.category}{supplierName(p) && <p className="text-xs text-slate-400">{supplierName(p)}</p>}</td>
+                    <td className="px-4 py-3">{p.category}</td>
                     <td className="px-4 py-3">{formatPHP(p.costPrice)}</td>
                     <td className="px-4 py-3">{formatPHP(p.sellingPrice)}</td>
                     <td className="px-4 py-3">
@@ -128,8 +155,8 @@ export default function Products() {
       {deleting && (
         <ConfirmDialog
           title="Delete product?"
-          message={`"${deleting.name}" will be removed permanently.`}
-          onConfirm={() => { deleteProduct(deleting.id); setDeleting(null) }}
+          message={`"${deleting.name}" will be removed permanently, together with its stock batches and stock history. A product that was already sold cannot be deleted.`}
+          onConfirm={handleDelete}
           onCancel={() => setDeleting(null)}
         />
       )}

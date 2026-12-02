@@ -11,12 +11,13 @@ const moveType = {
   in: { label: 'Stock in', className: 'bg-brand-100 text-brand-600' },
   out: { label: 'Stock out', className: 'bg-red-100 text-red-700' },
   adjust: { label: 'Adjustment', className: 'bg-blue-100 text-blue-700' },
+  sale: { label: 'Sale', className: 'bg-purple-100 text-purple-700' }, // made by the POS (Module 6)
 }
 
 export default function Inventory() {
   const products = useProductsWithStock()
   const batches = useBatchList()
-  const { movements, stockIn, stockOut } = useInventory()
+  const { movements, loading, error, reload, stockIn, stockOut } = useInventory()
   const [tab, setTab] = useState('stock') // 'stock' | 'history'
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('All')
@@ -39,12 +40,9 @@ export default function Inventory() {
   })
   const visibleMoves = movements.filter((m) => typeFilter === 'All' || m.type === typeFilter).slice(0, 100)
 
-  const handleStockIn = (data) => { stockIn(data); setModal(null) }
-  const handleStockOut = (data) => {
-    const result = stockOut(data)
-    if (result.ok) setModal(null)
-    return result
-  }
+  // The forms catch errors from these. The window only closes when the backend accepted the change.
+  const handleStockIn = async (data) => { await stockIn(data); setModal(null) }
+  const handleStockOut = async (data) => { await stockOut(data); setModal(null) }
 
   const tabClass = (name) =>
     `rounded-lg px-4 py-2 text-sm font-medium ${tab === name ? 'bg-brand-500 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`
@@ -67,6 +65,13 @@ export default function Inventory() {
         </div>
       </div>
 
+      {error && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>Could not load inventory: {error}</span>
+          <button onClick={reload} className="rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
+        </div>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-3">
         <StatCard label="Total units" value={totalUnits.toLocaleString()} icon={Boxes} tone="blue" />
         <StatCard label="Low-stock products" value={lowCount} icon={AlertTriangle} tone="orange" />
@@ -87,12 +92,15 @@ export default function Inventory() {
             <option value="in">Stock in</option>
             <option value="out">Stock out</option>
             <option value="adjust">Adjustments</option>
+            <option value="sale">Sales</option>
           </select>
         )}
       </div>
 
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
-        {tab === 'stock' ? (
+        {loading ? (
+          <p className="p-10 text-center text-sm text-slate-500">Loading inventory...</p>
+        ) : tab === 'stock' ? (
           visibleProducts.length === 0 ? (
             <p className="p-10 text-center text-sm text-slate-500">No products found.</p>
           ) : (

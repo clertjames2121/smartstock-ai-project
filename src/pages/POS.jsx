@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Minus, Plus, Printer, Search, ShoppingCart, Trash2 } from 'lucide-react'
-import { useBatchList, useInventory, useProductsWithStock } from '../context/InventoryContext.jsx'
-import { useSales } from '../context/SalesContext.jsx'
+import { useBatchList, useProductsWithStock } from '../context/InventoryContext.jsx'
 import { calcTotals, round2 } from '../utils/pos.js'
 import { formatPHP } from '../utils/format.js'
 import Modal from '../components/Modal.jsx'
@@ -12,8 +11,6 @@ const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm 
 export default function POS() {
   const products = useProductsWithStock()
   const batches = useBatchList()
-  const { sellItems } = useInventory()
-  const { addSale, nextSaleId } = useSales()
 
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState([]) // [{ productId, quantity }]
@@ -45,7 +42,6 @@ export default function POS() {
   const cashAmount = Number(cash)
   const enoughCash = cash !== '' && cashAmount >= total
   const change = enoughCash ? round2(cashAmount - total) : 0
-  const canComplete = lines.length > 0 && enoughCash
 
   const addToCart = (product) => {
     const available = sellable[product.id] || 0
@@ -75,32 +71,16 @@ export default function POS() {
     else setMessage('No single product matches. Pick one from the list.')
   }
 
-  const handleComplete = () => {
-    const saleId = nextSaleId()
-    // Deducts stock using FEFO. Fails (and changes nothing) if any item is short.
-    const result = sellItems(lines.map((l) => ({ product: l.product, quantity: l.quantity })), saleId)
-    if (!result.ok) return setMessage(result.error)
-
-    const sale = {
-      id: saleId,
-      date: new Date().toISOString(),
-      items: lines.map((l) => ({
-        productId: l.product.id, name: l.product.name, sku: l.product.sku, unitPrice: l.product.sellingPrice,
-        costPrice: l.product.costPrice, quantity: l.quantity, lineTotal: l.lineTotal,
-      })),
-      subtotal, discountType, discountValue: Number(discountValue) || 0, discountAmount, total,
-      cashReceived: cashAmount, change,
-    }
-    addSale(sale)
-    setReceipt(sale)
-    setCart([]); setCash(''); setDiscountType('none'); setDiscountValue(''); setMessage('')
-  }
+  // TEMPORARY (Module 3): stock now lives in the database, so a sale has to be saved by the
+  // backend too (POST /api/sales). That is connected in Module 6, so "Complete sale" is switched
+  // off until then. Doing the sale here only in the browser would make the screen and the
+  // database disagree.
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Point of Sale</h1>
-        <p className="text-sm text-slate-500">Simulated sales. Completing a sale deducts stock (earliest expiry first).</p>
+        <p className="text-sm text-slate-500">Completing a sale is turned off until the POS is connected to the database (Module 6).</p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
@@ -191,7 +171,7 @@ export default function POS() {
             )}
             <div className="flex justify-between"><span className="text-slate-500">Change</span><span className="font-semibold">{formatPHP(change)}</span></div>
 
-            <button onClick={handleComplete} disabled={!canComplete}
+            <button disabled title="Available after Module 6"
               className="w-full rounded-lg bg-brand-500 py-3 font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300">
               Complete sale
             </button>
