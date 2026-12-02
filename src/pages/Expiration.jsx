@@ -9,7 +9,7 @@ const statuses = ['expired', 'soon', 'warning', 'safe']
 
 export default function Expiration() {
   const batches = useBatchList() // already sorted: earliest expiry first (FEFO)
-  const { adjustBatch } = useInventory()
+  const { loading, error, reload, adjustBatch } = useInventory()
   const [status, setStatus] = useState('All')
   const [search, setSearch] = useState('')
   const [adjusting, setAdjusting] = useState(null)
@@ -21,7 +21,8 @@ export default function Expiration() {
       (!q || b.productName.toLowerCase().includes(q) || b.batchNo.toLowerCase().includes(q))
   })
 
-  const handleAdjust = (data) => { adjustBatch(data); setAdjusting(null) }
+  // AdjustForm shows the error if the backend refuses; the window closes only when it was saved.
+  const handleAdjust = async (data) => { await adjustBatch(data); setAdjusting(null) }
 
   return (
     <div className="space-y-6">
@@ -29,6 +30,13 @@ export default function Expiration() {
         <h1 className="text-2xl font-semibold">Expiration monitoring</h1>
         <p className="text-sm text-slate-500">Batches sorted by earliest expiry, so the first row is the first to sell (FEFO).</p>
       </div>
+
+      {error && (
+        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span>Could not load batches: {error}</span>
+          <button onClick={reload} className="rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
+        </div>
+      )}
 
       {/* Click a card to filter by that status */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -56,7 +64,9 @@ export default function Expiration() {
       </div>
 
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
-        {visible.length === 0 ? (
+        {loading ? (
+          <p className="p-10 text-center text-sm text-slate-500">Loading batches...</p>
+        ) : visible.length === 0 ? (
           <p className="p-10 text-center text-sm text-slate-500">No batches match. Add stock on the Inventory page to create batches.</p>
         ) : (
           <table className="w-full min-w-[760px] text-left text-sm">

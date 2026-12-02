@@ -60,17 +60,28 @@ Returns, earliest expiry first, a list of:
 `{ id, product_id, batch_code, quantity, expiry_date, product_name, sku, days_left, status }`
 Status rules: below 0 days = Expired, 0 to 7 = Expiring Soon, 8 to 30 = Warning, over 30 = Safe.
 
-**POST /inventory/stock-in**
+**POST /inventory/stock-in** (admin only)
 Body: `{ "productId": 1, "quantity": 20, "expiryDate": "2026-12-20", "batchCode": "A", "note": "Delivery" }`
-Required: productId, quantity (more than 0), expiryDate. Returns `{ "batchId": 1 }`.
+Required: productId, quantity (whole number, 1 or more), expiryDate. Always creates a NEW batch.
+If batchCode is empty, the backend makes one for that product (B-001, B-002...).
+Returns `{ "batchId": 1, "batchCode": "A" }`. Errors: 400 (bad values), 404 (product not found).
 
-**POST /inventory/adjust**
+**POST /inventory/stock-out** (admin only)
+Body: `{ "productId": 1, "quantity": 5, "reason": "Damaged", "note": "Dropped box" }`
+reason must be one of: `Sold / used`, `Damaged`, `Expired / disposed`, `Other`.
+Stock is taken from the earliest-expiring batches first (FEFO). Expired batches are skipped,
+unless the reason is `Expired / disposed`. One history row is written for every batch used.
+Returns `{ "ok": true, "batchesUsed": 2 }`.
+Errors: 400 (bad values, or "Only 3 unit(s) available"), 404 (product not found). Nothing changes on an error.
+
+**POST /inventory/adjust** (admin only)
 Body: `{ "batchId": 1, "newQuantity": 17, "note": "3 damaged" }`
-Returns `{ "ok": true }`.
+Returns `{ "ok": true, "changed": true }`. If newQuantity equals the current quantity, nothing is
+saved (no history row) and `changed` is false. Errors: 400, 404 (batch not found).
 
 **GET /inventory/movements** returns the latest 100:
-`{ id, product_id, batch_id, type, quantity, note, created_at, product_name }`
-type is `in`, `adjust` or `sale`. Negative quantity means stock removed.
+`{ id, product_id, batch_id, type, quantity, note, created_at, product_name, batch_code }`
+type is `in`, `out`, `adjust` or `sale`. Negative quantity means stock removed.
 
 ## Sales (POS)
 **POST /sales**
