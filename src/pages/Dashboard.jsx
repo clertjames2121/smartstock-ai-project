@@ -1,51 +1,121 @@
-import { AlertTriangle, Banknote, Boxes, Clock, Package, ShoppingBag } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { AlertTriangle, Banknote, Boxes, Clock, Package, RefreshCw, ShoppingBag } from 'lucide-react'
 import {
   Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
 import Card from '../components/Card.jsx'
 import StatCard from '../components/StatCard.jsx'
 import { formatPHP } from '../utils/format.js'
-import { useBatchList, useProductsWithStock } from '../context/InventoryContext.jsx'
-import { useSales } from '../context/SalesContext.jsx'
+import { useInventory, useProductsWithStock } from '../context/InventoryContext.jsx'
 import { useSettings } from '../context/SettingsContext.jsx'
-import { getBestSellers, getLast7Days, getRecentTransactions, getTodayStats } from '../utils/salesStats.js'
-import { getStockStatus } from '../utils/stock.js'
+import { getErrorMessage } from '../services/api.js'
+import { getDashboard } from '../services/dashboardService.js'
+
+// Friendly text shown when a list has nothing to show yet.
+const Empty = ({ children }) => <p className="py-6 text-center text-sm text-slate-400">{children}</p>
 
 export default function Dashboard() {
-  const products = useProductsWithStock()
+  const products = useProductsWithStock() // only used for the "units by category" chart
+  const { refresh: refreshInventory } = useInventory()
   const { settings } = useSettings() // notification preferences decide which alert cards show
-  const batchList = useBatchList()
-  // Sales numbers come from the sales list (Phase 4). Days before today are sample history.
-  const { sales } = useSales()
-  const today = getTodayStats(sales)
-  const salesOverview = getLast7Days(sales)
-  const bestSellers = getBestSellers(sales, 5)
-  const recentTransactions = getRecentTransactions(sales, 5)
-  // Real values from the product list (Phase 2). Low stock is rule-based, not AI.
-  const totalProducts = products.length
-  const totalStock = products.reduce((sum, p) => sum + p.stock, 0)
-  const lowStockProducts = products.filter((p) => getStockStatus(p) !== 'ok')
-  const lowStockCount = lowStockProducts.length
-  // Real batch data (Phase 3): expired or expiring within 7 days, soonest first.
-  const expiringProducts = batchList
-    .filter((b) => b.daysLeft <= 7)
-    .map((b) => ({ name: b.productName, batch: b.batchNo, daysLeft: b.daysLeft }))
-  const expiringCount = expiringProducts.length
-  const inventorySummary = Object.entries(
-    products.reduce((acc, p) => ({ ...acc, [p.category]: (acc[p.category] || 0) + p.stock }), {})
-  ).map(([category, units]) => ({ category, units }))
+
+  // Everything else comes from ONE backend request: GET /api/dashboard (admin only).
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('') // message shown when the dashboard cannot be loaded
+  const [updatedAt, setUpdatedAt] = useState(null)
+
+  // Only the newest request may change the screen (a slow old answer is ignored).
+  const latestRequest = useRef(0)
+  const refreshInventoryRef = useRef(refreshInventory)
+  useEffect(() => { refreshInventoryRef.current = refreshInventory })
+
+  // Load fresh numbers. Used when the page opens, by the Refresh button and by Retry.
+  const load = useCallback(async () => {
+    const requestId = ++latestRequest.current
+    setLoading(true)
+    setError('')
+    // The category chart reads the product list, so reload that too (its own errors are handled there).
+    Promise.resolve(refreshInventoryRef.current()).catch(() => {})
+    try {
+      const result = await getDashboard()
+      if (requestId !== latestRequest.current) return
+      setData(result)
+      setUpdatedAt(new Date())
+    } catch (err) {
+      if (requestId !== latestRequest.current) return
+      setError(getErrorMessage(err))
+    } finally {
+      if (requestId === latestRequest.current) setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+    return () => { latestRequest.current++ } // leaving the page: ignore any answer that is still on its way
+  }, [load])
+
+  // Units per category come from the product list (the backend has no category summary).
+  const unitsByCategory = {}
+  products.forEach((p) => {
+    const category = p.category || 'Uncategorized'
+    unitsByCategory[category] = (unitsByCategory[category] || 0) + p.stock
+  })
+  const inventorySummary = Object.entries(unitsByCategory).map(([category, units]) => ({ category, units }))
+
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <p className="text-sm text-slate-500">
+          Live numbers from your products, batches and POS sales.
+          {updatedAt && ` Updated ${updatedAt.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })}.`}
+        </p>
+      </div>
+      <button
+        onClick={load}
+        disabled={loading}
+        className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50 disabled:opacity-60"
+      >
+        <RefreshCw size={16} className={loading ? 'animate-spin' : ''} /> Refresh
+      </button>
+    </div>
+  )
+
+  const errorBanner = error && (
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700">
+      <span className="flex items-center gap-2">
+        <AlertTriangle size={16} /> {error}{data ? ' Showing the last data that loaded.' : ''}
+      </span>
+      <button onClick={load} disabled={loading} className="rounded-lg bg-white px-3 py-1.5 font-medium text-red-700 hover:bg-red-100 disabled:opacity-60">
+        Retry
+      </button>
+    </div>
+  )
+
+  // First load, or the first load failed: there is nothing to draw yet.
+  if (!data) {
+    return (
+      <div className="space-y-6">
+        {header}
+        {errorBanner}
+        {loading && <p className="rounded-2xl bg-white p-8 text-center text-slate-500 shadow-sm">Loading dashboard...</p>}
+      </div>
+    )
+  }
+
+  const { today, salesLast7Days, lowStock, expiring, bestSellers, recentTransactions } = data
+  const hasWeekSales = salesLast7Days.some((d) => d.revenue > 0)
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-sm text-slate-500">Sales before today are sample history. Everything else reflects your products, batches and POS sales.</p>
-      </div>
+      {header}
+      {errorBanner}
 
       {/* Summary cards */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total products" value={totalProducts} icon={Package} />
-        <StatCard label="Total stock" value={totalStock.toLocaleString()} hint="units on hand" icon={Boxes} tone="blue" />
+        <StatCard label="Total products" value={data.totalProducts} icon={Package} />
+        <StatCard label="Total stock" value={data.totalStock.toLocaleString()} hint="units on hand" icon={Boxes} tone="blue" />
         <StatCard label="Today's sales" value={today.count} hint="transactions" icon={ShoppingBag} tone="orange" />
         <StatCard label="Today's revenue" value={formatPHP(today.revenue)} icon={Banknote} />
       </div>
@@ -55,81 +125,102 @@ export default function Dashboard() {
         <Card title="Sales overview (last 7 days)">
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={salesOverview}>
+              <LineChart data={salesLast7Days}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="day" tickLine={false} />
                 <YAxis tickLine={false} width={50} />
-                <Tooltip formatter={(v) => formatPHP(v)} />
+                <Tooltip formatter={(v) => formatPHP(v)} labelFormatter={(label, payload) => payload?.[0]?.payload?.date ?? label} />
                 <Line type="monotone" dataKey="revenue" stroke="#16a34a" strokeWidth={3} dot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
+          {!hasWeekSales && <p className="mt-2 text-center text-sm text-slate-400">No sales recorded in the last 7 days.</p>}
         </Card>
         <Card title="Inventory summary (units by category)">
-          <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={inventorySummary}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="category" tickLine={false} fontSize={12} />
-                <YAxis tickLine={false} width={40} />
-                <Tooltip />
-                <Bar dataKey="units" fill="#16a34a" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
+          {inventorySummary.length === 0 ? (
+            <Empty>No products yet.</Empty>
+          ) : (
+            <div className="h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={inventorySummary}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="category" tickLine={false} fontSize={12} />
+                  <YAxis tickLine={false} width={40} />
+                  <Tooltip />
+                  <Bar dataKey="units" fill="#16a34a" radius={[6, 6, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          )}
         </Card>
       </div>
 
       {/* Alerts (rule-based: stock below reorder level, days left before expiry) */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title={`Low-stock products (${lowStockCount})`} className={settings.lowStockAlerts ? '' : 'hidden'}>
-          <ul className="divide-y divide-slate-100">
-            {lowStockProducts.map((p) => (
-              <li key={p.name} className="flex items-center justify-between py-2.5 text-sm">
-                <span className="flex items-center gap-2"><AlertTriangle size={16} className="text-orange-500" />{p.name}</span>
-                <span className="text-slate-500">{p.stock} left (min {p.reorderLevel})</span>
-              </li>
-            ))}
-          </ul>
+        <Card title={`Low-stock products (${lowStock.length})`} className={settings.lowStockAlerts ? '' : 'hidden'}>
+          {lowStock.length === 0 ? (
+            <Empty>No low-stock products. Everything is above its reorder level.</Empty>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {lowStock.map((p) => (
+                <li key={p.id} className="flex items-center justify-between py-2.5 text-sm">
+                  <span className="flex items-center gap-2"><AlertTriangle size={16} className="text-orange-500" />{p.name}</span>
+                  <span className="text-slate-500">{p.stock} left (min {p.reorderLevel})</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
-        <Card title={`Expired / expiring soon (${expiringCount})`} className={settings.expiryAlerts ? '' : 'hidden'}>
-          <ul className="divide-y divide-slate-100">
-            {expiringProducts.map((p) => (
-              <li key={p.name + p.batch} className="flex items-center justify-between py-2.5 text-sm">
-                <span className="flex items-center gap-2">
-                  <Clock size={16} className={p.daysLeft <= 3 ? 'text-red-500' : 'text-orange-500'} />
-                  {p.name} <span className="text-slate-400">· {p.batch}</span>
-                </span>
-                <span className={p.daysLeft <= 3 ? 'font-medium text-red-600' : 'text-orange-600'}>
-                  {p.daysLeft < 0 ? 'Expired' : `${p.daysLeft} days left`}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <Card title={`Expired / expiring soon (${expiring.length})`} className={settings.expiryAlerts ? '' : 'hidden'}>
+          {expiring.length === 0 ? (
+            <Empty>Nothing is expired or expiring within 7 days.</Empty>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {expiring.map((b) => (
+                <li key={b.id} className="flex items-center justify-between py-2.5 text-sm">
+                  <span className="flex items-center gap-2">
+                    <Clock size={16} className={b.daysLeft <= 3 ? 'text-red-500' : 'text-orange-500'} />
+                    {b.productName} <span className="text-slate-400">· {b.batchNo}</span>
+                  </span>
+                  <span className={b.daysLeft <= 3 ? 'font-medium text-red-600' : 'text-orange-600'}>
+                    {b.daysLeft < 0 ? 'Expired' : `${b.daysLeft} days left`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
 
       {/* Lists */}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Recent transactions">
-          <ul className="divide-y divide-slate-100">
-            {recentTransactions.map((t) => (
-              <li key={t.id} className="flex items-center justify-between py-2.5 text-sm">
-                <span><b>{t.id}</b> <span className="text-slate-400">· {t.time} · {t.items} items</span></span>
-                <span className="font-medium">{formatPHP(t.total)}</span>
-              </li>
-            ))}
-          </ul>
+          {recentTransactions.length === 0 ? (
+            <Empty>No transactions yet. Sales made in the POS will appear here.</Empty>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {recentTransactions.map((t) => (
+                <li key={t.id} className="flex items-center justify-between py-2.5 text-sm">
+                  <span><b>{t.receiptNo}</b> <span className="text-slate-400">· {t.time} · {t.items} {t.items === 1 ? 'item' : 'items'}</span></span>
+                  <span className="font-medium">{formatPHP(t.total)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
         <Card title="Best-selling products">
-          <ul className="divide-y divide-slate-100">
-            {bestSellers.map((p, i) => (
-              <li key={p.name} className="flex items-center justify-between py-2.5 text-sm">
-                <span>{i + 1}. {p.name}</span>
-                <span className="text-slate-500">{p.sold} sold</span>
-              </li>
-            ))}
-          </ul>
+          {bestSellers.length === 0 ? (
+            <Empty>No sales yet, so there are no best sellers.</Empty>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {bestSellers.map((p, i) => (
+                <li key={`${i}-${p.name}`} className="flex items-center justify-between py-2.5 text-sm">
+                  <span>{i + 1}. {p.name}</span>
+                  <span className="text-slate-500">{p.sold} sold</span>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       </div>
     </div>

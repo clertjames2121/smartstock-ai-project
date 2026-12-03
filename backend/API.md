@@ -15,21 +15,26 @@ Returns: `{ "token": "...", "admin": { "name": "Admin Owner", "username": "admin
 Token lasts 8 hours. Wrong login returns 401.
 
 ## Dashboard
+Admin only (staff get 403).
 **GET /dashboard**
-Returns:
+Returns everything the Dashboard page needs in one request:
 ```
 {
   "totalProducts": 1,
-  "totalStock": 22,
+  "totalStock": "22",
   "today": { "transactions": 1, "revenue": "1900.00" },
   "lowStock": [{ "id": 1, "name": "...", "reorder_level": 15, "stock": "8" }],
   "expiring": [{ "id": 3, "name": "...", "batch_code": "C", "quantity": 5, "expiry_date": "2026-12-04", "days_left": 3 }],
-  "salesLast7Days": [{ "day": "2026-12-01", "sales": "1900.00" }],
+  "salesLast7Days": [{ "day": "2026-11-27", "sales": "0.00" }, "... 7 entries, oldest first ...", { "day": "2026-12-03", "sales": "1900.00" }],
   "bestSellers": [{ "name": "...", "sold": "25" }],
-  "recentTransactions": [{ "id": 1, "receipt_no": "RCP-...", "total": "1900.00", "created_at": "..." }]
+  "recentTransactions": [{ "id": 1, "receipt_no": "RCP-000001", "total": "1900.00", "created_at": "2026-12-03 10:15:00", "items": "5" }]
 }
 ```
-Note: MySQL sums can arrive as strings. Convert with `Number(...)` before charts.
+- `salesLast7Days` always has exactly 7 entries (today and the 6 days before it, oldest first). A day without sales has `"sales": "0.00"`. "Today" is the database's `CURDATE()`.
+- `bestSellers` are the top 5 products by units sold (all time). Equal quantities are sorted by name, then by product id.
+- `recentTransactions` are the latest 5 sales, newest first. `items` is the total UNITS sold on that receipt (the quantities are added up, a product sold from two batches is not counted twice).
+- `lowStock` = total stock at or below the product's reorder level. `expiring` = batches that still have stock and are expired or expire within 7 days (`days_left` is negative when expired).
+- MySQL sums can arrive as strings (`totalStock`, `revenue`, `stock`, `sales`, `sold`, `items`). Convert with `Number(...)` before charts. The frontend does this in `src/services/dashboardService.js`.
 
 ## Products
 **GET /products?q=milk&category=Dairy** (both filters optional)

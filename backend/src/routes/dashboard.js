@@ -4,6 +4,17 @@ import { wrap, requireRole } from '../middleware/auth.js'
 
 const router = Router()
 
+// The 7 calendar days ending on `today` ('YYYY-MM-DD'), oldest first.
+// Plain date maths in UTC, so the Node server's own time zone can never shift a day.
+function lastSevenDays(today) {
+  const [y, m, d] = today.split('-').map(Number)
+  const days = []
+  for (let i = 6; i >= 0; i--) {
+    days.push(new Date(Date.UTC(y, m - 1, d - i)).toISOString().slice(0, 10))
+  }
+  return days
+}
+
 // GET /api/dashboard
 // Everything the dashboard cards, charts and alerts need, in one request.
 router.get('/', requireRole('admin'), wrap(async (req, res) => {
@@ -38,28 +49,41 @@ router.get('/', requireRole('admin'), wrap(async (req, res) => {
      ORDER BY b.expiry_date`
   )
 
-  // Sales per day for the chart (last 7 days)
-  const [salesLast7Days] = await pool.query(
+  // Sales per day for the chart (last 7 days).
+  // The database only returns days that had sales, so the missing days are filled with 0.
+  // "Today" comes from the database (CURDATE) so it always matches the SQL grouping.
+  const [[{ today: dbToday }]] = await pool.query('SELECT CURDATE() AS today')
+  const [salesRows] = await pool.query(
     `SELECT DATE(created_at) AS day, SUM(total) AS sales
      FROM sales
      WHERE created_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
      GROUP BY day
      ORDER BY day`
   )
+  const salesByDay = new Map(salesRows.map((row) => [String(row.day).slice(0, 10), row.sales]))
+  const salesLast7Days = lastSevenDays(String(dbToday).slice(0, 10)).map((day) => ({
+    day,
+    sales: salesByDay.get(day) ?? '0.00',
+  }))
 
-  // Top 5 products by units sold
+  // Top 5 products by units sold. Equal quantities are sorted by name (then id) so the order never jumps around.
   const [bestSellers] = await pool.query(
     `SELECT p.name, SUM(si.quantity) AS sold
      FROM sale_items si
      JOIN products p ON p.id = si.product_id
      GROUP BY p.id, p.name
-     ORDER BY sold DESC
+     ORDER BY sold DESC, p.name ASC, p.id ASC
      LIMIT 5`
   )
 
-  // Latest 5 transactions
+  // Latest 5 transactions. `items` = total units sold on that receipt
+  // (a sale_items row is one batch, so rows are NOT counted, quantities are added up).
   const [recentTransactions] = await pool.query(
-    'SELECT id, receipt_no, total, created_at FROM sales ORDER BY id DESC LIMIT 5'
+    `SELECT s.id, s.receipt_no, s.total, s.created_at,
+            (SELECT COALESCE(SUM(si.quantity), 0) FROM sale_items si WHERE si.sale_id = s.id) AS items
+     FROM sales s
+     ORDER BY s.id DESC
+     LIMIT 5`
   )
 
   res.json({ ...counts, today, lowStock, expiring, salesLast7Days, bestSellers, recentTransactions })

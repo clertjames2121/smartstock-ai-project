@@ -36,7 +36,8 @@ async function step(name, fn) {
     console.log(`PASS  ${name}${typeof result === 'string' ? ' -> ' + result : ''}`)
     passed++
   } catch (error) {
-    console.log(`FAIL  ${name} -> ${getErrorMessage(error) || error.message}`)
+    // Network/HTTP errors get the friendly text; a failed check of our own shows its own message.
+    console.log(`FAIL  ${name} -> ${error.response || error.code ? getErrorMessage(error) : error.message}`)
     failed++
   }
 }
@@ -79,7 +80,89 @@ await step('getBatches (status codes are mapped)', async () => {
 })
 await step('getMovements', async () => `${(await inventory.getMovements()).length} movement(s)`)
 await step('getSales', async () => `${(await sales.getSales()).length} sale(s)`)
-await step('getDashboard', async () => `${(await dashboard.getDashboard()).totalProducts} product(s) counted`)
+// ---- Dashboard: the response must have the right shape, real numbers and agree with the other endpoints ----
+const isNum = (v) => typeof v === 'number' && Number.isFinite(v)
+const round2 = (n) => Math.round(n * 100) / 100
+let dash // the dashboard answer, shared by the checks below
+
+await step('getDashboard (all fields present, numbers are real numbers)', async () => {
+  dash = await dashboard.getDashboard()
+  if (![dash.totalProducts, dash.totalStock, dash.today?.count, dash.today?.revenue].every(isNum)) {
+    throw new Error('totalProducts, totalStock, today.count or today.revenue is not a number')
+  }
+  for (const key of ['lowStock', 'expiring', 'salesLast7Days', 'bestSellers', 'recentTransactions']) {
+    if (!Array.isArray(dash[key])) throw new Error(`${key} is not a list`)
+  }
+  return `${dash.totalProducts} product(s), ${dash.totalStock} unit(s)`
+})
+await step('dashboard sales chart has 7 consecutive days (zero-sales days included)', async () => {
+  const days = dash.salesLast7Days
+  if (days.length !== 7) throw new Error(`expected 7 days, got ${days.length}`)
+  for (const [i, d] of days.entries()) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d.date) || typeof d.day !== 'string' || !isNum(d.revenue) || d.revenue < 0) {
+      throw new Error(`day ${i + 1} is malformed`)
+    }
+    if (i > 0 && Date.parse(d.date) - Date.parse(days[i - 1].date) !== 86400000) throw new Error('days are not consecutive')
+  }
+  return `${days[0].date} to ${days[6].date}, ${days.filter((d) => d.revenue === 0).length} day(s) with no sales`
+})
+await step('dashboard totals agree with the product list', async () => {
+  const list = await products.getProducts()
+  const stock = list.reduce((sum, p) => sum + p.stock, 0)
+  if (dash.totalProducts !== list.length) throw new Error(`totalProducts ${dash.totalProducts} vs ${list.length} products`)
+  if (dash.totalStock !== stock) throw new Error(`totalStock ${dash.totalStock} vs ${stock} units in the product list`)
+  const low = list.filter((p) => p.stock <= p.reorderLevel).length
+  if (dash.lowStock.length !== low) throw new Error(`${dash.lowStock.length} low-stock alerts vs ${low} products at/below reorder level`)
+  return `${low} low-stock product(s)`
+})
+await step('dashboard alert lists follow the rules', async () => {
+  for (const p of dash.lowStock) {
+    if (!isNum(p.stock) || !isNum(p.reorderLevel) || p.stock > p.reorderLevel) throw new Error(`"${p.name}" is not low on stock`)
+  }
+  for (const b of dash.expiring) {
+    if (!isNum(b.daysLeft) || b.daysLeft > 7 || !(b.quantity > 0)) throw new Error(`batch ${b.id} should not be in the expiring list`)
+  }
+  const dates = dash.expiring.map((b) => b.expiryDate)
+  if (dates.some((d, i) => i > 0 && d < dates[i - 1])) throw new Error('expiring batches are not sorted by date')
+  return `${dash.lowStock.length} low-stock, ${dash.expiring.length} expired/expiring`
+})
+await step('dashboard best sellers are sorted (most sold first, ties A-Z) and limited to 5', async () => {
+  const list = dash.bestSellers
+  if (list.length > 5) throw new Error(`${list.length} best sellers`)
+  list.forEach((p, i) => {
+    if (!isNum(p.sold) || p.sold <= 0) throw new Error(`"${p.name}" has no valid sold count`)
+    if (i === 0) return
+    const prev = list[i - 1]
+    if (p.sold > prev.sold) throw new Error('not sorted by units sold')
+    if (p.sold === prev.sold && p.name.toLowerCase() < prev.name.toLowerCase()) throw new Error('ties are not sorted A-Z')
+  })
+  return `${list.length} product(s)`
+})
+await step('dashboard recent transactions match the sales history (receipt, total, item units)', async () => {
+  const recent = dash.recentTransactions
+  if (recent.length > 5) throw new Error(`${recent.length} recent transactions`)
+  const history = await sales.getSales()
+  recent.forEach((t, i) => {
+    if (!isNum(t.total) || !Number.isInteger(t.items) || t.items < 1 || typeof t.receiptNo !== 'string' || !t.time) {
+      throw new Error(`transaction ${t.id} is malformed`)
+    }
+    const real = history[i]
+    if (!real || real.id !== t.id || real.receipt_no !== t.receiptNo || round2(Number(real.total)) !== t.total) {
+      throw new Error(`transaction ${t.id} does not match the sales history`)
+    }
+  })
+  return `${recent.length} transaction(s)`
+})
+await step("dashboard today's sales and revenue match the sales history", async () => {
+  const today = dash.salesLast7Days.at(-1) // the last chart day is "today" according to the database
+  const todays = await sales.getSales(today.date, today.date)
+  if (todays.length >= 200) return `skipped (more than 200 sales today)`
+  const revenue = round2(todays.reduce((sum, s) => sum + Number(s.total), 0))
+  if (dash.today.count !== todays.length) throw new Error(`today.count ${dash.today.count} vs ${todays.length} sale(s) in the history`)
+  if (round2(dash.today.revenue) !== revenue) throw new Error(`today.revenue ${dash.today.revenue} vs ${revenue} in the history`)
+  if (round2(today.revenue) !== revenue) throw new Error(`last chart day ${today.revenue} vs ${revenue} in the history`)
+  return `${dash.today.count} sale(s), revenue ${revenue}`
+})
 
 if (withWrites) {
   const sku = 'CHECK-' + Date.now()
