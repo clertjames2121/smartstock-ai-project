@@ -87,7 +87,12 @@ if (withWrites) {
   let supplierId
   let batchId
 
-  await step('createSupplier', async () => { supplierId = await suppliers.createSupplier({ name: 'Check Supplier', contactPerson: 'Test', phone: '0900', email: '', address: '' }); return `id ${supplierId}` })
+  await step('createSupplier (with notes)', async () => { supplierId = await suppliers.createSupplier({ name: 'Check Supplier', contactPerson: 'Test', phone: '0900', email: '', address: '', notes: 'Check note' }); return `id ${supplierId}` })
+  await step('supplier notes were saved and the id is a real number', async () => {
+    const s = (await suppliers.getSuppliers()).find((x) => x.id === supplierId)
+    return s && s.notes === 'Check note' && typeof s.id === 'number'
+  })
+  await expectError('duplicate supplier name is rejected (any letter case)', () => suppliers.createSupplier({ name: 'CHECK supplier', contactPerson: '', phone: '', email: '', address: '', notes: '' }), 'already exists')
   await step('createProduct (with supplier)', async () => {
     productId = await products.createProduct({ name: 'Check Product', sku, category: 'Others', costPrice: 5, sellingPrice: 9, reorderLevel: 3, supplierId })
     return `id ${productId}`
@@ -95,6 +100,10 @@ if (withWrites) {
   await step('product appears in getProducts with the right values', async () => {
     const p = (await products.getProducts()).find((x) => x.id === productId)
     return p && p.sellingPrice === 9 && p.supplierId === supplierId && p.stock === 0
+  })
+  await step('supplier lists its linked product', async () => {
+    const s = (await suppliers.getSuppliers()).find((x) => x.id === supplierId)
+    return s && s.productCount === 1 && s.products[0].id === productId
   })
   await step('updateProduct (supplier set to None)', async () => {
     await products.updateProduct(productId, { name: 'Check Product 2', sku, category: 'Others', costPrice: 5, sellingPrice: 10, reorderLevel: 3, supplierId: '' })
@@ -116,6 +125,14 @@ if (withWrites) {
   })
   await step('deleteProduct', async () => { await products.deleteProduct(productId); return !(await products.getProducts()).some((x) => x.id === productId) })
   await step('deleteSupplier', async () => { await suppliers.deleteSupplier(supplierId); return !(await suppliers.getSuppliers()).some((x) => x.id === supplierId) })
+  await step('deleting a supplier keeps its products (supplier becomes empty)', async () => {
+    const id2 = await suppliers.createSupplier({ name: 'Check Supplier 2', contactPerson: '', phone: '', email: '', address: '', notes: '' })
+    const pid = await products.createProduct({ name: 'Check Product 3', sku: sku + '-B', category: 'Others', costPrice: 1, sellingPrice: 2, reorderLevel: 1, supplierId: id2 })
+    await suppliers.deleteSupplier(id2)
+    const p = (await products.getProducts()).find((x) => x.id === pid)
+    await products.deleteProduct(pid)
+    return Boolean(p) && p.supplierId === ''
+  })
 }
 
 auth.logout()

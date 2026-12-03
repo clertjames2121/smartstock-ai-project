@@ -15,7 +15,8 @@ CREATE TABLE suppliers (
   contact_person VARCHAR(100),
   phone VARCHAR(30),
   email VARCHAR(100),
-  address VARCHAR(255)
+  address VARCHAR(255),
+  notes TEXT NULL
 );
 
 CREATE TABLE products (

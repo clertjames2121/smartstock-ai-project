@@ -1,8 +1,10 @@
 import { useState } from 'react'
+import { getErrorMessage } from '../services/api.js'
 
 const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
 
 // Used for both Add and Edit. `supplier` is undefined when adding.
+// The products a supplier provides are NOT typed here: they are linked in the Products page.
 export default function SupplierForm({ supplier, onSubmit, onCancel }) {
   const [form, setForm] = useState({
     name: supplier?.name ?? '',
@@ -10,14 +12,22 @@ export default function SupplierForm({ supplier, onSubmit, onCancel }) {
     phone: supplier?.phone ?? '',
     email: supplier?.email ?? '',
     address: supplier?.address ?? '',
-    productsSupplied: supplier?.productsSupplied ?? '',
     notes: supplier?.notes ?? '',
   })
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value })
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    onSubmit({ ...form, name: form.name.trim() })
+    setError('')
+    setSaving(true)
+    try {
+      await onSubmit({ ...form, name: form.name.trim() })
+    } catch (err) {
+      setError(getErrorMessage(err)) // the backend's message, e.g. "A supplier with this name already exists"
+      setSaving(false)
+    }
   }
 
   const field = (label, name, props = {}) => (
@@ -29,22 +39,23 @@ export default function SupplierForm({ supplier, onSubmit, onCancel }) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      {field('Supplier name', 'name', { required: true })}
+      {field('Supplier name', 'name', { required: true, maxLength: 100 })}
       <div className="grid gap-4 sm:grid-cols-2">
-        {field('Contact person', 'contactPerson')}
-        {field('Phone', 'phone', { type: 'tel' })}
-        {field('Email', 'email', { type: 'email' })}
-        {field('Products supplied', 'productsSupplied', { placeholder: 'e.g. Beverages, Snacks' })}
+        {field('Contact person', 'contactPerson', { maxLength: 100 })}
+        {field('Phone', 'phone', { type: 'tel', maxLength: 30 })}
       </div>
-      {field('Address', 'address')}
+      {field('Email', 'email', { type: 'email', maxLength: 100 })}
+      {field('Address', 'address', { maxLength: 255 })}
       <label className="block text-sm font-medium">
         Notes
-        <textarea name="notes" value={form.notes} onChange={change} rows={3} className={inputClass} />
+        <textarea name="notes" value={form.notes} onChange={change} rows={3} maxLength={5000} className={inputClass} />
       </label>
+      <p className="text-xs text-slate-500">To link products to this supplier, choose the supplier when you add or edit a product.</p>
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onCancel} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50">Cancel</button>
-        <button type="submit" className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">
-          {supplier ? 'Save changes' : 'Add supplier'}
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-60">Cancel</button>
+        <button type="submit" disabled={saving} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
+          {saving ? 'Saving...' : supplier ? 'Save changes' : 'Add supplier'}
         </button>
       </div>
     </form>

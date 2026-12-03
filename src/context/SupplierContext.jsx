@@ -1,41 +1,62 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import * as supplierService from '../services/supplierService.js'
+import { getErrorMessage } from '../services/api.js'
+import { useAuth } from './AuthContext.jsx'
 
-const STORAGE_KEY = 'smartstock_suppliers'
+// Suppliers now come from the real backend (Express + MySQL), not LocalStorage.
+// Every supplier looks like:
+//   { id, name, contactPerson, phone, email, address, notes, products: [{ id, name, sku }], productCount }
+// `id` is the real MySQL number. `products` are read-only: they are the products whose
+// supplier is set in the product form (products.supplier_id).
 const SupplierContext = createContext(null)
 
-// Sample suppliers with made-up contact details (first run only).
-const initialSuppliers = [
-  { id: 's1', name: 'Davao Fresh Foods Trading', contactPerson: 'Maria Santos', phone: '0917-000-0101', email: 'orders@davaofresh.example.com', address: 'Km 7, Lanang, Davao City', productsSupplied: 'Bakery, Snacks, Canned Goods', notes: 'Delivers every Monday and Thursday.' },
-  { id: 's2', name: 'Mindanao Beverage Distributors', contactPerson: 'Jose Reyes', phone: '0917-000-0102', email: 'sales@mindanaobev.example.com', address: 'Matina, Davao City', productsSupplied: 'Beverages', notes: 'Minimum order of 10 cases.' },
-  { id: 's3', name: 'Digos Dairy Supply', contactPerson: 'Ana Dela Cruz', phone: '0917-000-0103', email: 'hello@digosdairy.example.com', address: 'Zone 2, Digos City', productsSupplied: 'Dairy, Eggs', notes: 'Cold chain delivery. Pay on delivery.' },
-  { id: 's4', name: 'HomeCare Essentials PH', contactPerson: 'Ramon Lim', phone: '0917-000-0104', email: 'trade@homecare.example.com', address: 'Bajada, Davao City', productsSupplied: 'Household, Toiletries', notes: '' },
-]
-
-function loadSuppliers() {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY)
-    return saved ? JSON.parse(saved) : initialSuppliers
-  } catch {
-    return initialSuppliers
-  }
-}
-
 export function SupplierProvider({ children }) {
-  const [suppliers, setSuppliers] = useState(loadSuppliers)
+  const { admin } = useAuth()
+  const isAdmin = admin?.role === 'admin' // the backend only lets admins read suppliers
+  const [suppliers, setSuppliers] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('') // message shown when the list cannot be loaded
 
+  // Ask the backend for the supplier list. Pass false to refresh quietly (no "Loading..." text).
+  const reload = useCallback(async (showLoading = true) => {
+    if (showLoading) setLoading(true)
+    setError('')
+    try {
+      setSuppliers(await supplierService.getSuppliers())
+    } catch (err) {
+      setError(getErrorMessage(err))
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  // Load after an admin signs in (the backend needs the token). Staff never load suppliers.
+  // Clear everything after logout.
   useEffect(() => {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(suppliers))
-  }, [suppliers])
+    if (isAdmin) reload()
+    else { setSuppliers([]); setError(''); setLoading(false) }
+  }, [isAdmin, reload])
 
-  const addSupplier = (data) => {
-    const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6)
-    setSuppliers((prev) => [{ ...data, id }, ...prev])
+  // After a change, fetch the list again so the screen always matches the database.
+  // These functions THROW if the backend refuses (for example a duplicate name),
+  // so the form or page that called them can show the message.
+  const refresh = async () => setSuppliers(await supplierService.getSuppliers())
+
+  const addSupplier = async (data) => {
+    await supplierService.createSupplier(data)
+    await refresh()
   }
-  const updateSupplier = (id, data) => setSuppliers((prev) => prev.map((s) => (s.id === id ? { ...s, ...data } : s)))
-  const deleteSupplier = (id) => setSuppliers((prev) => prev.filter((s) => s.id !== id))
+  const updateSupplier = async (id, data) => {
+    await supplierService.updateSupplier(id, data)
+    await refresh()
+  }
+  const deleteSupplier = async (id) => {
+    await supplierService.deleteSupplier(id)
+    await refresh()
+  }
 
   return (
-    <SupplierContext.Provider value={{ suppliers, addSupplier, updateSupplier, deleteSupplier }}>
+    <SupplierContext.Provider value={{ suppliers, loading, error, reload, addSupplier, updateSupplier, deleteSupplier }}>
       {children}
     </SupplierContext.Provider>
   )

@@ -48,10 +48,12 @@ Body: any of the fields above. Returns `{ "ok": true }`.
 Returns `{ "ok": true }`. A product with sales history returns 409.
 
 ## Suppliers
-**GET /suppliers** returns a list of `{ id, name, contact_person, phone, email, address }`.
-**POST /suppliers** body: those fields (name required). Returns `{ "id": 1 }`.
+Admin only (staff get 403). Supplier names must be unique, ignoring capital letters (a duplicate gives 409).
+**GET /suppliers** returns a list of `{ id, name, contact_person, phone, email, address, notes, products: [{ id, name, sku }], product_count }`. `products` are the products linked through `products.supplier_id`.
+**GET /suppliers/:id** returns one supplier in the same shape (404 if it does not exist).
+**POST /suppliers** body: `name` (required, max 100), `contact_person`, `phone`, `email`, `address`, `notes`. Returns `{ "id": 1 }` (201).
 **PUT /suppliers/:id** body: any of those fields. Returns `{ "ok": true }`.
-**DELETE /suppliers/:id** returns `{ "ok": true }`.
+**DELETE /suppliers/:id** returns `{ "ok": true }`. The supplier's products are NOT deleted; their `supplier_id` becomes null.
 
 ## Inventory (batches)
 **GET /inventory/batches?status=Warning**
