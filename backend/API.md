@@ -92,12 +92,13 @@ type is `in`, `out`, `adjust` or `sale`. Negative quantity means stock removed.
 ## Sales (POS)
 **POST /sales**
 Body: `{ "items": [{ "productId": 1, "quantity": 25 }], "discount": 50, "cashReceived": 2000 }`
-Returns: `{ "saleId": 1, "receiptNo": "RCP-...", "subtotal": 1950, "discount": 50, "total": 1900, "cashReceived": 2000, "change": 100 }`
-Stock is taken from the earliest-expiring batches first (FEFO). Expired batches are never sold.
+Returns (201): `{ "saleId": 1, "receiptNo": "RCP-000001", "subtotal": 1950, "discount": 50, "total": 1900, "cashReceived": 2000, "change": 100 }`
+Stock is taken from the earliest-expiring batches first (FEFO). Expired batches are never sold. The whole sale is one transaction (all or nothing).
+Money is rounded to 2 decimals. The receipt number is `RCP-` plus the sale id (6 digits), so it is always unique. Admin and staff can both make sales.
 Errors (400): empty cart, not enough sellable stock, cash less than total.
 
-**GET /sales?from=2026-12-01&to=2026-12-31** (dates optional) returns a list of sales.
-**GET /sales/:id** returns one sale plus `items: [{ product_id, name, batch_id, quantity, unit_price }]` for the receipt.
+**GET /sales?from=2026-12-01&to=2026-12-31** (dates optional, admin only) returns a list of sales.
+**GET /sales/:id** returns one sale plus `items: [{ product_id, name, batch_id, quantity, unit_price }]` for the receipt (admin and staff). A product taken from several batches appears once per batch.
 
 ## Not built yet
 Reports, settings, AI forecasting, barcode lookup.

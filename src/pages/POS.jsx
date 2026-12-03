@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Minus, Plus, Printer, Search, ShoppingCart, Trash2 } from 'lucide-react'
-import { useBatchList, useProductsWithStock } from '../context/InventoryContext.jsx'
+import { useBatchList, useInventory, useProductsWithStock } from '../context/InventoryContext.jsx'
+import { createSale, getReceipt } from '../services/salesService.js'
+import { getErrorMessage } from '../services/api.js'
 import { calcTotals, round2 } from '../utils/pos.js'
 import { formatPHP } from '../utils/format.js'
 import Modal from '../components/Modal.jsx'
@@ -11,6 +13,7 @@ const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm 
 export default function POS() {
   const products = useProductsWithStock()
   const batches = useBatchList()
+  const { refresh } = useInventory() // reloads batches and every product's stock from the database
 
   const [search, setSearch] = useState('')
   const [cart, setCart] = useState([]) // [{ productId, quantity }]
@@ -19,6 +22,7 @@ export default function POS() {
   const [cash, setCash] = useState('')
   const [message, setMessage] = useState('')
   const [receipt, setReceipt] = useState(null)
+  const [busy, setBusy] = useState(false) // true while a sale is being saved (blocks a double click)
 
   // Units that can really be sold: expired batches are not sellable.
   const sellable = useMemo(() => {
@@ -71,16 +75,39 @@ export default function POS() {
     else setMessage('No single product matches. Pick one from the list.')
   }
 
-  // TEMPORARY (Module 3): stock now lives in the database, so a sale has to be saved by the
-  // backend too (POST /api/sales). That is connected in Module 6, so "Complete sale" is switched
-  // off until then. Doing the sale here only in the browser would make the screen and the
-  // database disagree.
+  // Save the sale in the database. The BACKEND picks the batches (FEFO), subtracts the stock and
+  // works out the totals; this page only sends the cart, the discount and the cash.
+  const handleCompleteSale = async () => {
+    if (busy || lines.length === 0 || !enoughCash) return
+    setBusy(true)
+    setMessage('')
+    let saved = null
+    try {
+      saved = await createSale({ items: cart, discountAmount, cashReceived: cashAmount })
+    } catch (err) {
+      setMessage(getErrorMessage(err)) // e.g. "Not enough sellable stock for ..."; the cart is kept
+    }
+    if (saved) {
+      // The sale is in the database, so the cart is finished.
+      setCart([])
+      setDiscountType('none')
+      setDiscountValue('')
+      setCash('')
+      try {
+        setReceipt(await getReceipt(saved.saleId)) // the real receipt, read back from the database
+      } catch {
+        setMessage(`Sale ${saved.receiptNo} was saved, but the receipt could not be loaded.`)
+      }
+    }
+    await refresh() // after a sale (or a refused sale) the stock on screen must match the database
+    setBusy(false)
+  }
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Point of Sale</h1>
-        <p className="text-sm text-slate-500">Completing a sale is turned off until the POS is connected to the database (Module 6).</p>
+        <p className="text-sm text-slate-500">Sales are saved in the database and take stock from the earliest-expiring batch first.</p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
@@ -171,12 +198,12 @@ export default function POS() {
             )}
             <div className="flex justify-between"><span className="text-slate-500">Change</span><span className="font-semibold">{formatPHP(change)}</span></div>
 
-            <button disabled title="Available after Module 6"
+            <button onClick={handleCompleteSale} disabled={busy || lines.length === 0 || !enoughCash}
               className="w-full rounded-lg bg-brand-500 py-3 font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300">
-              Complete sale
+              {busy ? 'Saving sale...' : 'Complete sale'}
             </button>
             {lines.length > 0 && (
-              <button onClick={() => { setCart([]); setCash(''); setMessage('') }} className="w-full text-sm text-slate-500 hover:text-red-600">Clear cart</button>
+              <button onClick={() => { setCart([]); setCash(''); setMessage('') }} disabled={busy} className="w-full text-sm text-slate-500 hover:text-red-600">Clear cart</button>
             )}
           </div>
         </section>

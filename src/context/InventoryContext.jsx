@@ -86,7 +86,7 @@ export function InventoryProvider({ children }) {
   }
 
   return (
-    <InventoryContext.Provider value={{ batches, movements, loading, error, reload, stockIn, stockOut, adjustBatch }}>
+    <InventoryContext.Provider value={{ batches, movements, loading, error, reload, refresh, stockIn, stockOut, adjustBatch }}>
       {children}
     </InventoryContext.Provider>
   )
