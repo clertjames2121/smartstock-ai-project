@@ -9,6 +9,7 @@ import productRoutes from './routes/products.js'
 import inventoryRoutes from './routes/inventory.js'
 import salesRoutes from './routes/sales.js'
 import dashboardRoutes from './routes/dashboard.js'
+import reportRoutes from './routes/reports.js'
 
 // ---- Step 1: make sure the .env file has the settings we need ----
 // (DB_PASSWORD is not listed because XAMPP's root user often has an empty password.)
@@ -48,6 +49,7 @@ app.use('/api/products', requireAuth, productRoutes)
 app.use('/api/inventory', requireAuth, inventoryRoutes)
 app.use('/api/sales', requireAuth, salesRoutes)
 app.use('/api/dashboard', requireAuth, dashboardRoutes)
+app.use('/api/reports', requireAuth, reportRoutes)
 
 // Any other /api address does not exist
 app.use('/api', (req, res) => {

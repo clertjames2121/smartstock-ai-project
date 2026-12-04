@@ -1,23 +1,66 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Banknote, Eye, Printer, ShoppingBag, TrendingUp, Wallet } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Card from '../../components/Card.jsx'
 import StatCard from '../../components/StatCard.jsx'
 import Modal from '../../components/Modal.jsx'
 import Receipt from '../../components/Receipt.jsx'
-import { groupSales, summarize } from '../../utils/reports.js'
+import { getErrorMessage } from '../../services/api.js'
+import { getSalesReport } from '../../services/reportService.js'
+import { getReceipt } from '../../services/salesService.js'
+import { seriesLabel } from '../../utils/reports.js'
 import { formatPHP } from '../../utils/format.js'
+import useReport from './useReport.js'
+import { ReportEmpty, ReportError, ReportLoading } from './ReportStatus.jsx'
 
-// `sales` is already filtered by the date range chosen on the Reports page.
-export default function SalesReport({ sales }) {
+// Opens one saved sale from the database and shows it as a receipt.
+function ReceiptModal({ sale, onClose }) {
+  const [receipt, setReceipt] = useState(null)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    let ignore = false // closing the window (or opening another receipt) ignores a late answer
+    setReceipt(null)
+    setError('')
+    getReceipt(sale.id)
+      .then((result) => { if (!ignore) setReceipt(result) })
+      .catch((err) => { if (!ignore) setError(getErrorMessage(err)) })
+    return () => { ignore = true }
+  }, [sale.id])
+
+  return (
+    <Modal title="Receipt" onClose={onClose}>
+      {error && <p className="py-6 text-center text-sm text-red-600" role="alert">{error}</p>}
+      {!error && !receipt && <p className="py-6 text-center text-sm text-slate-500" role="status">Loading receipt...</p>}
+      {receipt && <Receipt sale={receipt} />}
+      <div className="mt-5 flex justify-end gap-2">
+        {receipt && (
+          <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"><Printer size={16} /> Print</button>
+        )}
+        <button onClick={onClose} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">Close</button>
+      </div>
+    </Modal>
+  )
+}
+
+// Revenue, profit and the transaction list for the date range chosen on the Reports page.
+// Everything is calculated by the backend from the sales saved in the database.
+export default function SalesReport({ from, to, refreshKey, dateProblem }) {
   const [groupBy, setGroupBy] = useState('daily')
   const [viewing, setViewing] = useState(null)
-  const summary = useMemo(() => summarize(sales), [sales])
-  const chartData = useMemo(() => groupSales(sales, groupBy), [sales, groupBy])
+  const { data: report, loading, error, retry } = useReport(() => getSalesReport(from, to), `${from}|${to}|${refreshKey}`, !dateProblem)
 
-  if (sales.length === 0) {
-    return <p className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500 shadow-sm">No sales in this date range.</p>
-  }
+  const chartData = useMemo(
+    () => (report?.series[groupBy] ?? []).map((row) => ({ ...row, label: seriesLabel(row.key, groupBy) })),
+    [report, groupBy]
+  )
+
+  if (dateProblem) return <ReportEmpty>Fix the dates above to see this report.</ReportEmpty>
+  if (loading) return <ReportLoading />
+  if (error) return <ReportError message={error} onRetry={retry} />
+  if (!report || report.summary.transactions === 0) return <ReportEmpty>No sales in this date range.</ReportEmpty>
+
+  const { summary, transactions } = report
 
   return (
     <div className="space-y-6">
@@ -27,6 +70,7 @@ export default function SalesReport({ sales }) {
         <StatCard label="Average sale" value={formatPHP(summary.average)} icon={Wallet} tone="orange" />
         <StatCard label="Gross profit" value={formatPHP(summary.profit)} hint={`cost of goods ${formatPHP(summary.cost)}`} icon={TrendingUp} />
       </div>
+      <p className="-mt-3 px-1 text-xs text-slate-400">Gross profit is an estimate: revenue after discounts minus (units sold x each product's current cost price).</p>
 
       <Card title="Revenue" action={
         <select value={groupBy} onChange={(e) => setGroupBy(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm">
@@ -48,7 +92,7 @@ export default function SalesReport({ sales }) {
         </div>
       </Card>
 
-      <Card title={`Transaction history (${sales.length})`}>
+      <Card title={`Transaction history (${summary.transactions})`}>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[620px] text-left text-sm">
             <thead className="border-b border-slate-100 text-slate-500">
@@ -62,33 +106,25 @@ export default function SalesReport({ sales }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {sales.slice(0, 100).map((s) => (
+              {transactions.map((s) => (
                 <tr key={s.id}>
-                  <td className="py-2.5 pr-4 font-medium">{s.id}</td>
+                  <td className="py-2.5 pr-4 font-medium">{s.receiptNo}</td>
                   <td className="py-2.5 pr-4 text-slate-500">{new Date(s.date).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })}</td>
-                  <td className="py-2.5 pr-4">{s.items.reduce((n, i) => n + i.quantity, 0)}</td>
+                  <td className="py-2.5 pr-4">{s.items}</td>
                   <td className="py-2.5 pr-4">{s.discountAmount > 0 ? formatPHP(s.discountAmount) : '-'}</td>
                   <td className="py-2.5 pr-4 font-medium">{formatPHP(s.total)}</td>
                   <td className="py-2.5 text-right">
-                    <button onClick={() => setViewing(s)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={`View receipt ${s.id}`}><Eye size={16} /></button>
+                    <button onClick={() => setViewing(s)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={`View receipt ${s.receiptNo}`}><Eye size={16} /></button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {sales.length > 100 && <p className="mt-3 text-xs text-slate-400">Showing the latest 100. Narrow the date range to see others.</p>}
+        {summary.transactions > transactions.length && <p className="mt-3 text-xs text-slate-400">Showing the latest {transactions.length}. Narrow the date range to see others.</p>}
       </Card>
 
-      {viewing && (
-        <Modal title="Receipt" onClose={() => setViewing(null)}>
-          <Receipt sale={viewing} />
-          <div className="mt-5 flex justify-end gap-2">
-            <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"><Printer size={16} /> Print</button>
-            <button onClick={() => setViewing(null)} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">Close</button>
-          </div>
-        </Modal>
-      )}
+      {viewing && <ReceiptModal sale={viewing} onClose={() => setViewing(null)} />}
     </div>
   )
 }

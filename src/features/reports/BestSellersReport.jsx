@@ -1,15 +1,18 @@
-import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Card from '../../components/Card.jsx'
-import { topProducts } from '../../utils/reports.js'
+import { getBestSellers } from '../../services/reportService.js'
 import { formatPHP } from '../../utils/format.js'
+import useReport from './useReport.js'
+import { ReportEmpty, ReportError, ReportLoading } from './ReportStatus.jsx'
 
-export default function BestSellersReport({ sales }) {
-  const top = useMemo(() => topProducts(sales, 10), [sales])
+// The top 10 products by units sold in the chosen dates (calculated by the backend).
+export default function BestSellersReport({ from, to, refreshKey, dateProblem }) {
+  const { data: top, loading, error, retry } = useReport(() => getBestSellers(from, to, 10), `${from}|${to}|${refreshKey}`, !dateProblem)
 
-  if (top.length === 0) {
-    return <p className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500 shadow-sm">No sales in this date range.</p>
-  }
+  if (dateProblem) return <ReportEmpty>Fix the dates above to see this report.</ReportEmpty>
+  if (loading) return <ReportLoading />
+  if (error) return <ReportError message={error} onRetry={retry} />
+  if (!top || top.length === 0) return <ReportEmpty>No sales in this date range.</ReportEmpty>
 
   return (
     <div className="space-y-6">
@@ -18,7 +21,7 @@ export default function BestSellersReport({ sales }) {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis type="number" tickLine={false} />
+              <XAxis type="number" tickLine={false} allowDecimals={false} />
               <YAxis type="category" dataKey="name" width={150} tickLine={false} fontSize={12} />
               <Tooltip />
               <Bar dataKey="quantity" name="Units sold" fill="#16a34a" radius={[0, 6, 6, 0]} />
@@ -32,8 +35,8 @@ export default function BestSellersReport({ sales }) {
             <tr><th className="py-2 font-medium">#</th><th className="py-2 font-medium">Product</th><th className="py-2 font-medium">Units sold</th><th className="py-2 text-right font-medium">Sales amount</th></tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
-            {top.map((p, i) => (
-              <tr key={p.name}><td className="py-2.5">{i + 1}</td><td className="py-2.5 font-medium">{p.name}</td><td className="py-2.5">{p.quantity}</td><td className="py-2.5 text-right">{formatPHP(p.amount)}</td></tr>
+            {top.map((p) => (
+              <tr key={p.productId}><td className="py-2.5">{p.rank}</td><td className="py-2.5 font-medium">{p.name}</td><td className="py-2.5">{p.quantity}</td><td className="py-2.5 text-right">{formatPHP(p.amount)}</td></tr>
             ))}
           </tbody>
         </table>

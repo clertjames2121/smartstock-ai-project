@@ -1,49 +1,32 @@
-import { useMemo } from 'react'
 import { AlertTriangle, Banknote, Boxes, CalendarX } from 'lucide-react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import Card from '../../components/Card.jsx'
 import StatCard from '../../components/StatCard.jsx'
-import { useBatchList, useProductsWithStock } from '../../context/InventoryContext.jsx'
-import { getStockStatus, stockStatusStyle } from '../../utils/stock.js'
+import { getInventoryReport } from '../../services/reportService.js'
+import { stockStatusStyle } from '../../utils/stock.js'
 import { expiryStatusStyle } from '../../utils/expiry.js'
-import { round2 } from '../../utils/pos.js'
 import { formatPHP } from '../../utils/format.js'
+import useReport from './useReport.js'
+import { ReportEmpty, ReportError, ReportLoading } from './ReportStatus.jsx'
 
-// Current snapshot (not affected by the date filter).
-export default function InventoryReport() {
-  const products = useProductsWithStock()
-  const batches = useBatchList()
+// Current stock snapshot from the database (not affected by the date filter).
+export default function InventoryReport({ refreshKey }) {
+  const { data: report, loading, error, retry } = useReport(getInventoryReport, String(refreshKey))
 
-  const byCategory = useMemo(() => {
-    const map = {}
-    products.forEach((p) => {
-      const c = map[p.category] || (map[p.category] = { category: p.category, products: 0, units: 0, cost: 0, retail: 0 })
-      c.products += 1
-      c.units += p.stock
-      c.cost += p.stock * p.costPrice
-      c.retail += p.stock * p.sellingPrice
-    })
-    return Object.values(map).map((c) => ({ ...c, cost: round2(c.cost), retail: round2(c.retail) })).sort((a, b) => b.cost - a.cost)
-  }, [products])
+  if (loading) return <ReportLoading />
+  if (error) return <ReportError message={error} onRetry={retry} />
+  if (!report || report.summary.totalProducts === 0) return <ReportEmpty>No products yet. Add products on the Products page to see the inventory report.</ReportEmpty>
 
-  const totalUnits = byCategory.reduce((n, c) => n + c.units, 0)
-  const costValue = round2(byCategory.reduce((n, c) => n + c.cost, 0))
-  const retailValue = round2(byCategory.reduce((n, c) => n + c.retail, 0))
-
-  const costById = Object.fromEntries(products.map((p) => [p.id, p.costPrice]))
-  const expired = batches.filter((b) => b.status === 'expired')
-  const expiredUnits = expired.reduce((n, b) => n + b.quantity, 0)
-  const expiredValue = round2(expired.reduce((n, b) => n + b.quantity * (costById[b.productId] || 0), 0))
-  const statusCounts = ['expired', 'soon', 'warning', 'safe'].map((s) => ({ s, count: batches.filter((b) => b.status === s).length }))
-  const needsAttention = products.filter((p) => getStockStatus(p) !== 'ok')
+  const { summary, byCategory, batchStatus, lowStock } = report
+  const statusCounts = ['expired', 'soon', 'warning', 'safe'].map((s) => ({ s, count: batchStatus[s] }))
 
   return (
     <div className="space-y-6">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Units in stock" value={totalUnits.toLocaleString()} icon={Boxes} tone="blue" />
-        <StatCard label="Stock value (cost)" value={formatPHP(costValue)} icon={Banknote} />
-        <StatCard label="Stock value (retail)" value={formatPHP(retailValue)} icon={Banknote} tone="orange" />
-        <StatCard label="Expired stock" value={`${expiredUnits} units`} hint={`${formatPHP(expiredValue)} at cost`} icon={CalendarX} tone="red" />
+        <StatCard label="Units in stock" value={summary.units.toLocaleString()} icon={Boxes} tone="blue" />
+        <StatCard label="Stock value (cost)" value={formatPHP(summary.costValue)} icon={Banknote} />
+        <StatCard label="Stock value (retail)" value={formatPHP(summary.retailValue)} icon={Banknote} tone="orange" />
+        <StatCard label="Expired stock" value={`${summary.expiredUnits} units`} hint={`${formatPHP(summary.expiredValue)} at cost`} icon={CalendarX} tone="red" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -52,7 +35,7 @@ export default function InventoryReport() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={byCategory}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="category" tickLine={false} fontSize={11} />
+                <XAxis dataKey="category" tickLine={false} fontSize={11} interval={0} angle={-30} textAnchor="end" height={60} />
                 <YAxis tickLine={false} width={55} />
                 <Tooltip formatter={(v) => formatPHP(v)} />
                 <Bar dataKey="cost" name="Cost value" fill="#16a34a" radius={[6, 6, 0, 0]} />
@@ -69,7 +52,7 @@ export default function InventoryReport() {
               </div>
             ))}
           </div>
-          <p className="mt-3 text-xs text-slate-400">Stock values include expired units still on hand.</p>
+          <p className="mt-3 text-xs text-slate-400">Stock values include expired units still on hand. Only batches that still have stock are counted.</p>
         </Card>
       </div>
 
@@ -88,13 +71,13 @@ export default function InventoryReport() {
         </div>
       </Card>
 
-      <Card title={`Low and out-of-stock products (${needsAttention.length})`}>
-        {needsAttention.length === 0 ? (
+      <Card title={`Low and out-of-stock products (${lowStock.length})`}>
+        {lowStock.length === 0 ? (
           <p className="text-sm text-slate-500">All products are above their reorder level.</p>
         ) : (
           <ul className="divide-y divide-slate-100">
-            {needsAttention.map((p) => {
-              const s = stockStatusStyle[getStockStatus(p)]
+            {lowStock.map((p) => {
+              const s = stockStatusStyle[p.status]
               return (
                 <li key={p.id} className="flex items-center justify-between py-2.5 text-sm">
                   <span className="flex items-center gap-2"><AlertTriangle size={16} className="text-orange-500" />{p.name}</span>

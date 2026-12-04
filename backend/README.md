@@ -22,4 +22,12 @@ Send the returned token on every other request as `Authorization: Bearer <token>
 - /api/products, /api/suppliers (GET, POST, PUT /:id, DELETE /:id)
 - /api/inventory/batches, /stock-in, /adjust, /movements
 - /api/sales (POST to checkout, GET history, GET /:id receipt)
-- /api/dashboard
+- /api/dashboard (admin only)
+- /api/reports/sales, /best-sellers, /inventory (admin only; see API.md)
+
+## Tests
+```
+npm test
+```
+Runs the Reports API tests (Node's built-in test runner, no extra packages). MySQL must be running and `.env` must exist.
+The tests build their OWN database called `smartstock_test` from `schema.sql`, start the real server on port 4399 against it, and delete the database when they finish. Your real `smartstock` database is never touched.

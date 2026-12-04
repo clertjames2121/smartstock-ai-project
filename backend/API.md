@@ -105,5 +105,55 @@ Errors (400): empty cart, not enough sellable stock, cash less than total.
 **GET /sales?from=2026-12-01&to=2026-12-31** (dates optional, admin only) returns a list of sales.
 **GET /sales/:id** returns one sale plus `items: [{ product_id, name, batch_id, quantity, unit_price }]` for the receipt (admin and staff). A product taken from several batches appears once per batch.
 
+## Reports
+Admin only (staff get 403). All three reports are calculated from the database on every request (no cached or sample data).
+Money and counts are real JSON numbers, rounded to 2 decimals. `from` and `to` are optional dates written `YYYY-MM-DD`; the `to` day is included completely, an empty or missing value means no limit (both empty = all time). A date that is not real (`2026-02-30`) or `from` after `to` returns 400.
+
+**GET /reports/sales?from=2026-12-01&to=2026-12-31**
+```
+{
+  "range": { "from": "2026-12-01", "to": "2026-12-31" },
+  "summary": {
+    "transactions": 6, "unitsSold": 17,
+    "grossSales": 1110, "discounts": 45, "revenue": 1065,
+    "cost": 790, "grossProfit": 275, "averageSale": 177.5
+  },
+  "series": {
+    "daily":   [{ "key": "2026-12-03", "revenue": 255, "transactions": 2 }],
+    "weekly":  [{ "key": "2026-11-30", "revenue": 750, "transactions": 4 }],
+    "monthly": [{ "key": "2026-12",    "revenue": 840, "transactions": 5 }]
+  },
+  "transactions": [{ "id": 3, "receiptNo": "RCP-000003", "createdAt": "2026-12-03 09:00:00", "items": 7, "discount": 30, "total": 450 }]
+}
+```
+- `grossSales` = sum of `sales.subtotal` (before discounts). `revenue` = sum of `sales.total` (after discounts), so `revenue = grossSales - discounts`.
+- `cost` = sum of (units sold x the product's CURRENT `products.cost_price`). The database does not store the cost at the time of the sale, so `grossProfit = revenue - cost` is an ESTIMATE. If you change a product's cost price, past reports change with it.
+- `averageSale` = `revenue / transactions` (0 when there are no sales). `unitsSold` adds up quantities (a product taken from two batches is counted by units, not by rows).
+- `series` has one entry per day / week / month that had sales (days without sales are not listed), oldest first. `key` is the day, the MONDAY the week starts on, or `YYYY-MM`. Every series adds up to `summary.revenue`.
+- `transactions` are the latest 100 sales in the range (newest first). `summary.transactions` always counts all of them. `items` = total units on the receipt. Use `GET /sales/:id` for the full receipt.
+- A range with no sales returns 200 with zeros and empty lists.
+
+**GET /reports/best-sellers?from=...&to=...&limit=10**
+`limit` is optional (whole number 1 to 50, default 10; anything else returns 400).
+```
+{ "range": { "from": "", "to": "" }, "limit": 10,
+  "items": [{ "rank": 1, "productId": 1, "name": "Fresh Milk 1L", "sku": "MILK001", "unitsSold": 25, "salesAmount": 1875 }] }
+```
+Products ranked by units sold. Equal units are sorted by name, then product id. `salesAmount` = units x the price they were sold at, BEFORE discounts. Products with no sales in the range are not listed.
+
+**GET /reports/inventory** (a snapshot of stock right now, no date filter)
+```
+{
+  "summary": { "totalProducts": 4, "unitsInStock": 134, "costValue": 5770, "retailValue": 8430, "expiredUnits": 10, "expiredCostValue": 550 },
+  "byCategory": [{ "category": "Dairy", "products": 1, "units": 30, "costValue": 1650, "retailValue": 2250 }],
+  "batchStatus": { "expired": 1, "soon": 1, "warning": 1, "safe": 1 },
+  "lowStock": [{ "id": 4, "name": "Soda", "sku": "SODA", "stock": 0, "reorderLevel": 5, "status": "out" }]
+}
+```
+- Stock = the sum of all batches of a product. `costValue` = units x `cost_price`, `retailValue` = units x `selling_price`. Both INCLUDE expired units still on hand (`expiredUnits` / `expiredCostValue` show how much of it is expired).
+- `byCategory`: a product without a category is listed as `Uncategorized`. Biggest cost value first.
+- `batchStatus` counts batches that still have stock, with the same rules as `/inventory/batches` (below 0 days = expired, 0 to 7 = soon, 8 to 30 = warning, over 30 = safe).
+- `lowStock`: stock at or below the reorder level (same rule as the Dashboard). `status` is `out` (stock 0) or `low`. Out of stock first, then the lowest stock.
+
 ## Not built yet
-Reports, settings, AI forecasting, barcode lookup.
+Settings, AI forecasting, barcode lookup.

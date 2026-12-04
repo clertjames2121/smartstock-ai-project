@@ -24,6 +24,7 @@ const suppliers = await import('../src/services/supplierService.js')
 const inventory = await import('../src/services/inventoryService.js')
 const sales = await import('../src/services/salesService.js')
 const dashboard = await import('../src/services/dashboardService.js')
+const reports = await import('../src/services/reportService.js')
 
 let passed = 0
 let failed = 0
@@ -162,6 +163,77 @@ await step("dashboard today's sales and revenue match the sales history", async 
   if (round2(dash.today.revenue) !== revenue) throw new Error(`today.revenue ${dash.today.revenue} vs ${revenue} in the history`)
   if (round2(today.revenue) !== revenue) throw new Error(`last chart day ${today.revenue} vs ${revenue} in the history`)
   return `${dash.today.count} sale(s), revenue ${revenue}`
+})
+
+// ---- Reports: real numbers, consistent with each other and with the dashboard, products and sales history ----
+let salesReport // the all-time sales report, shared by the checks below
+
+await step('getSalesReport (all time): numbers add up', async () => {
+  salesReport = await reports.getSalesReport('', '')
+  const { summary } = salesReport
+  if (!Object.values(summary).every(isNum)) throw new Error('a summary value is not a number')
+  if (round2(summary.revenue) !== round2(summary.grossSales - summary.discounts)) throw new Error('revenue is not gross sales minus discounts')
+  if (round2(summary.profit) !== round2(summary.revenue - summary.cost)) throw new Error('profit is not revenue minus cost')
+  if (summary.transactions > 0 && round2(summary.average) !== round2(summary.revenue / summary.transactions)) throw new Error('average sale is wrong')
+  return `${summary.transactions} sale(s), revenue ${summary.revenue}, profit ${summary.profit}`
+})
+await step('sales report: daily, weekly and monthly series all add up to the revenue', async () => {
+  const { summary, series } = salesReport
+  for (const mode of ['daily', 'weekly', 'monthly']) {
+    const revenue = round2(series[mode].reduce((sum, row) => sum + row.revenue, 0))
+    const count = series[mode].reduce((sum, row) => sum + row.transactions, 0)
+    if (revenue !== round2(summary.revenue)) throw new Error(`${mode} series revenue ${revenue} vs ${summary.revenue}`)
+    if (count !== summary.transactions) throw new Error(`${mode} series has ${count} transaction(s) vs ${summary.transactions}`)
+  }
+  return `${salesReport.series.daily.length} day(s) with sales`
+})
+await step('sales report matches the sales history (receipt numbers and totals)', async () => {
+  const history = await sales.getSales()
+  if (history.length >= 200) return 'skipped (more than 200 sales)'
+  const revenue = round2(history.reduce((sum, s) => sum + Number(s.total), 0))
+  if (salesReport.summary.transactions !== history.length) throw new Error(`${salesReport.summary.transactions} vs ${history.length} sale(s) in the history`)
+  if (round2(salesReport.summary.revenue) !== revenue) throw new Error(`revenue ${salesReport.summary.revenue} vs ${revenue} in the history`)
+  salesReport.transactions.forEach((t, i) => {
+    if (t.receiptNo !== history[i].receipt_no || round2(t.total) !== round2(Number(history[i].total))) throw new Error(`transaction ${t.receiptNo} does not match the history`)
+  })
+  return `${history.length} sale(s)`
+})
+await step("sales report for today matches the dashboard", async () => {
+  const today = dash.salesLast7Days.at(-1).date
+  const { summary } = await reports.getSalesReport(today, today)
+  if (summary.transactions !== dash.today.count) throw new Error(`${summary.transactions} sale(s) vs dashboard ${dash.today.count}`)
+  if (round2(summary.revenue) !== round2(dash.today.revenue)) throw new Error(`revenue ${summary.revenue} vs dashboard ${dash.today.revenue}`)
+  return `${summary.transactions} sale(s), revenue ${summary.revenue}`
+})
+await expectError('sales report rejects a backwards date range', () => reports.getSalesReport('2026-12-31', '2026-12-01'), 'must not be after')
+await step('getBestSellers matches the dashboard top 5', async () => {
+  const best = await reports.getBestSellers('', '', 5)
+  if (best.length !== dash.bestSellers.length) throw new Error(`${best.length} vs ${dash.bestSellers.length} best seller(s)`)
+  best.forEach((p, i) => {
+    if (p.name !== dash.bestSellers[i].name || p.quantity !== dash.bestSellers[i].sold) throw new Error(`#${i + 1} "${p.name}" (${p.quantity}) differs from the dashboard`)
+  })
+  return `${best.length} product(s)`
+})
+await step('best sellers units add up to the sales report units', async () => {
+  const best = await reports.getBestSellers('', '', 50)
+  const units = best.reduce((sum, p) => sum + p.quantity, 0)
+  if (units !== salesReport.summary.units) throw new Error(`${units} unit(s) vs ${salesReport.summary.units} in the sales report`)
+  return `${units} unit(s)`
+})
+await step('getInventoryReport matches the product list and the dashboard', async () => {
+  const inv = await reports.getInventoryReport()
+  const list = await products.getProducts()
+  const units = list.reduce((sum, p) => sum + p.stock, 0)
+  const costValue = round2(list.reduce((sum, p) => sum + p.stock * p.costPrice, 0))
+  if (inv.summary.totalProducts !== list.length) throw new Error(`${inv.summary.totalProducts} vs ${list.length} product(s)`)
+  if (inv.summary.units !== units) throw new Error(`${inv.summary.units} vs ${units} unit(s)`)
+  if (round2(inv.summary.costValue) !== costValue) throw new Error(`cost value ${inv.summary.costValue} vs ${costValue}`)
+  if (inv.lowStock.length !== dash.lowStock.length) throw new Error(`${inv.lowStock.length} vs ${dash.lowStock.length} low-stock product(s) on the dashboard`)
+  if (inv.byCategory.reduce((sum, c) => sum + c.units, 0) !== units) throw new Error('category units do not add up')
+  const batches = await inventory.getBatches()
+  const statusTotal = Object.values(inv.batchStatus).reduce((sum, n) => sum + n, 0)
+  if (statusTotal !== batches.length) throw new Error(`${statusTotal} batch(es) by status vs ${batches.length} batch(es) with stock`)
+  return `${units} unit(s), cost value ${costValue}`
 })
 
 if (withWrites) {
