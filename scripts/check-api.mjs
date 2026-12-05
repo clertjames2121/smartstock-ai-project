@@ -1,7 +1,8 @@
 // Checks that the frontend services can talk to the running backend.
 //
-//   npm run check-api              read-only: only logs in and reads data
-//   npm run check-api -- --write   also creates a TEMPORARY test product and supplier, then deletes them
+//   npm run check-api              read-only: logs in and reads data (plus a few requests that are rejected on purpose)
+//   npm run check-api -- --write   also creates a TEMPORARY test product and supplier (then deletes them) and briefly changes
+//                                  the business settings and display name (then puts the original values back)
 //
 // Start the backend first (npm start inside backend/).
 
@@ -25,6 +26,7 @@ const inventory = await import('../src/services/inventoryService.js')
 const sales = await import('../src/services/salesService.js')
 const dashboard = await import('../src/services/dashboardService.js')
 const reports = await import('../src/services/reportService.js')
+const settings = await import('../src/services/settingsService.js')
 
 let passed = 0
 let failed = 0
@@ -236,6 +238,18 @@ await step('getInventoryReport matches the product list and the dashboard', asyn
   return `${units} unit(s), cost value ${costValue}`
 })
 
+// ---- Module 9: Settings (read-only checks: nothing is changed) ----
+await step('getSettings (names are camelCase, switches are real booleans)', async () => {
+  const s = await settings.getSettings()
+  const textOk = ['businessName', 'address', 'phone', 'email', 'receiptFooter'].every((k) => typeof s[k] === 'string')
+  const switchOk = typeof s.lowStockAlerts === 'boolean' && typeof s.expiryAlerts === 'boolean'
+  if (!textOk || !switchOk || !s.businessName) throw new Error('unexpected settings shape')
+  return `"${s.businessName}", low-stock ${s.lowStockAlerts ? 'on' : 'off'}, expiry ${s.expiryAlerts ? 'on' : 'off'}`
+})
+await expectError('change password with a wrong current password is rejected', () => settings.changePassword('definitely-wrong-password', 'some-new-password'), 'Current password is incorrect')
+await step('a wrong current password does NOT sign you out (400, not 401)', () => Boolean(memory[TOKEN_KEY]))
+await expectError('change password to a too-short password is rejected', () => settings.changePassword(password, 'abc'), 'at least 8 characters')
+
 if (withWrites) {
   const sku = 'CHECK-' + Date.now()
   let productId
@@ -287,6 +301,35 @@ if (withWrites) {
     const p = (await products.getProducts()).find((x) => x.id === pid)
     await products.deleteProduct(pid)
     return Boolean(p) && p.supplierId === ''
+  })
+
+  // ---- Module 9: Settings (changes real settings for a moment, then puts the original values back) ----
+  let originalSettings
+  await step('updateSettings changes business info and an alert switch (then restores them)', async () => {
+    originalSettings = await settings.getSettings()
+    try {
+      const saved = await settings.updateSettings({ businessName: '  CHECK Store  ', receiptFooter: 'check footer', lowStockAlerts: !originalSettings.lowStockAlerts })
+      const again = await settings.getSettings()
+      return saved.businessName === 'CHECK Store' // spaces were trimmed by the backend
+        && again.businessName === 'CHECK Store'
+        && again.receiptFooter === 'check footer'
+        && again.lowStockAlerts === !originalSettings.lowStockAlerts
+        && again.expiryAlerts === originalSettings.expiryAlerts // the other switch was not touched
+    } finally {
+      await settings.updateSettings(originalSettings)
+    }
+  })
+  await step('the original settings were restored', async () => JSON.stringify(await settings.getSettings()) === JSON.stringify(originalSettings))
+  await expectError('updateSettings rejects a blank business name', () => settings.updateSettings({ businessName: '   ' }), 'Business name is required')
+  await step('updateProfile changes the display name (then restores it)', async () => {
+    const originalName = (await auth.login(email, password)).name
+    try {
+      const updated = await settings.updateProfile('CHECK Name')
+      const loginName = (await auth.login(email, password)).name // the login answer reads the database
+      return updated.name === 'CHECK Name' && updated.email === email && loginName === 'CHECK Name'
+    } finally {
+      await settings.updateProfile(originalName)
+    }
   })
 }
 

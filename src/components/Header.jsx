@@ -1,12 +1,11 @@
 import { useNavigate } from 'react-router-dom'
 import { LogOut, Menu } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
-import { useSettings } from '../context/SettingsContext.jsx'
 
 export default function Header({ onMenuClick }) {
   const { admin, logout } = useAuth()
-  const { settings } = useSettings()
-  const displayName = settings.adminName || admin.name
+  const displayName = admin.name // the real name from the database (changed in Settings > Admin profile)
+  const roleLabel = admin.role === 'admin' ? 'Admin' : 'Staff' // the real role, not always "Admin"
   const navigate = useNavigate()
 
   const handleLogout = () => {
@@ -27,10 +26,10 @@ export default function Header({ onMenuClick }) {
       <div className="ml-auto flex items-center gap-3">
         <div className="text-right leading-tight">
           <p className="text-sm font-medium">{displayName}</p>
-          <p className="text-xs text-slate-500">Admin</p>
+          <p className="text-xs text-slate-500">{roleLabel}</p>
         </div>
         <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-600">
-          {displayName[0]}
+          {displayName.charAt(0).toUpperCase()}
         </span>
         <button onClick={handleLogout} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label="Log out" title="Log out">
           <LogOut size={18} />

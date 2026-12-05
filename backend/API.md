@@ -11,7 +11,7 @@ Errors look like `{ "error": "message" }` with status 400, 401, 404, 409 or 500.
 ## Auth
 **POST /auth/login**
 Body: `{ "email": "admin@smartstock.com", "password": "admin123" }`
-Returns: `{ "token": "...", "admin": { "name": "Admin Owner", "username": "admin@smartstock.com" } }`
+Returns: `{ "token": "...", "admin": { "name": "Admin Owner", "username": "admin@smartstock.com", "role": "admin" } }`
 Token lasts 8 hours. Wrong login returns 401.
 
 ## Dashboard
@@ -155,5 +155,41 @@ Products ranked by units sold. Equal units are sorted by name, then product id. 
 - `batchStatus` counts batches that still have stock, with the same rules as `/inventory/batches` (below 0 days = expired, 0 to 7 = soon, 8 to 30 = warning, over 30 = safe).
 - `lowStock`: stock at or below the reorder level (same rule as the Dashboard). `status` is `out` (stock 0) or `low`. Out of stock first, then the lowest stock.
 
+## Settings
+The business settings live in one database row (table `settings`, always `id = 1`). Created by `schema.sql`; an older database gets it from `migrations/003_add_settings.sql`.
+
+**GET /settings** (any logged-in user, because staff need the business name and footer to print receipts)
+```
+{
+  "business_name": "SmartStock Grocery",
+  "address": null,
+  "phone": null,
+  "email": null,
+  "receipt_footer": "Thank you for shopping!",
+  "low_stock_alerts": true,
+  "expiry_alerts": true
+}
+```
+`address`, `phone`, `email` and `receipt_footer` are `null` when empty. The two alert switches are real `true` / `false`.
+
+**PUT /settings** (admin only, staff get 403)
+Send only the fields you want to change, for example `{ "low_stock_alerts": false }`. Answers with the full, updated settings (same shape as GET).
+- `business_name`: required (cannot be blank), up to 150 characters.
+- `address` 255, `phone` 30, `email` 100 (must look like `name@site.com`), `receipt_footer` 255 characters. An empty value is saved as `null`.
+- `low_stock_alerts`, `expiry_alerts`: must be `true` or `false` (not `"yes"`, not `1`). They decide whether the Dashboard shows the low-stock card and the expired / expiring soon card, for everyone.
+- Text is trimmed. Unknown fields are ignored. A body with no known field returns 400 `Nothing to update`. If any field is invalid, nothing is saved.
+
+**PUT /settings/profile** (any logged-in user, changes ONLY their own account)
+Body: `{ "name": "New Display Name" }` (required, up to 100 characters)
+Returns: `{ "name": "New Display Name", "username": "admin@smartstock.com", "role": "admin" }`
+The login email and the role cannot be changed here. The account is taken from the token, never from the body.
+
+**PUT /settings/password** (any logged-in user, changes ONLY their own password)
+Body: `{ "current_password": "...", "new_password": "..." }`
+Returns: `{ "ok": true }`
+- The new password must be 8 to 72 characters and different from the current one.
+- A wrong current password returns **400** `Current password is incorrect` (not 401, because the frontend signs the user out on every 401).
+- The password is stored as a bcrypt hash. Tokens that were already issued stay valid until they expire (8 hours).
+
 ## Not built yet
-Settings, AI forecasting, barcode lookup.
+AI forecasting, barcode lookup.

@@ -10,6 +10,7 @@ import inventoryRoutes from './routes/inventory.js'
 import salesRoutes from './routes/sales.js'
 import dashboardRoutes from './routes/dashboard.js'
 import reportRoutes from './routes/reports.js'
+import settingsRoutes from './routes/settings.js'
 
 // ---- Step 1: make sure the .env file has the settings we need ----
 // (DB_PASSWORD is not listed because XAMPP's root user often has an empty password.)
@@ -50,6 +51,7 @@ app.use('/api/inventory', requireAuth, inventoryRoutes)
 app.use('/api/sales', requireAuth, salesRoutes)
 app.use('/api/dashboard', requireAuth, dashboardRoutes)
 app.use('/api/reports', requireAuth, reportRoutes)
+app.use('/api/settings', requireAuth, settingsRoutes)
 
 // Any other /api address does not exist
 app.use('/api', (req, res) => {
@@ -75,7 +77,7 @@ async function start() {
     const missingTables = await checkDatabase()
     if (missingTables.length > 0) {
       console.error(`Database "${process.env.DB_NAME}" is missing tables: ${missingTables.join(', ')}`)
-      console.error('Run schema.sql in phpMyAdmin first.')
+      console.error('Run schema.sql in phpMyAdmin first. If the database already exists, run the newest file in backend/migrations/ instead (for the settings table: 003_add_settings.sql).')
       process.exit(1)
     }
   } catch (err) {

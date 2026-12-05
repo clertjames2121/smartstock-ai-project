@@ -14,7 +14,7 @@ export const pool = mysql.createPool({
 })
 
 // The tables created by schema.sql. The server checks that they exist when it starts.
-const requiredTables = ['admin', 'suppliers', 'products', 'batches', 'stock_movements', 'sales', 'sale_items']
+const requiredTables = ['admin', 'suppliers', 'products', 'batches', 'stock_movements', 'sales', 'sale_items', 'settings']
 
 // Tries to connect, then returns the names of any tables that are missing.
 // If MySQL cannot be reached, this throws an error (the server shows a friendly message).

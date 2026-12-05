@@ -74,3 +74,19 @@ CREATE TABLE sale_items (
   FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
   FOREIGN KEY (product_id) REFERENCES products(id)
 );
+
+-- Business-wide settings (Module 9). The business has ONE row, so id is always 1.
+CREATE TABLE settings (
+  id TINYINT PRIMARY KEY DEFAULT 1,
+  business_name VARCHAR(150) NOT NULL DEFAULT 'SmartStock Grocery',
+  address VARCHAR(255) NULL,
+  phone VARCHAR(30) NULL,
+  email VARCHAR(100) NULL,
+  receipt_footer VARCHAR(255) NULL,
+  low_stock_alerts TINYINT(1) NOT NULL DEFAULT 1, -- 1 = show the low-stock card on the Dashboard
+  expiry_alerts TINYINT(1) NOT NULL DEFAULT 1,    -- 1 = show the expiring-products card on the Dashboard
+  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CHECK (id = 1)
+);
+
+INSERT INTO settings (id, receipt_footer) VALUES (1, 'Thank you for shopping!');

@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react'
 import * as authService from '../services/authService.js'
+import * as settingsService from '../services/settingsService.js'
 import { TOKEN_KEY } from '../services/api.js'
 
 // The REAL login: the email + password are checked by the backend (Express + MySQL).
@@ -59,13 +60,22 @@ export function AuthProvider({ children }) {
     setAdmin(session)
   }
 
+  // Saves a new display name in the database, then updates the name shown in the header.
+  // THROWS if the backend refuses, so the Settings page can show the message.
+  const updateProfile = async (name) => {
+    const info = await settingsService.updateProfile(name) // { name, email, role }
+    const session = { ...admin, name: info.name }
+    localStorage.setItem(PROFILE_KEY, JSON.stringify(session))
+    setAdmin(session)
+  }
+
   const logout = () => {
     authService.logout() // removes the token
     localStorage.removeItem(PROFILE_KEY)
     setAdmin(null)
   }
 
-  return <AuthContext.Provider value={{ admin, login, logout }}>{children}</AuthContext.Provider>
+  return <AuthContext.Provider value={{ admin, login, logout, updateProfile }}>{children}</AuthContext.Provider>
 }
 
 export const useAuth = () => useContext(AuthContext)
