@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { PackageCheck } from 'lucide-react'
 import { useAuth } from '../context/AuthContext.jsx'
+import { homePathFor } from '../data/navigation.js'
 import { getErrorMessage } from '../services/api.js'
 
 export default function Login() {
@@ -17,8 +18,8 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      await login(email, password) // asks the real backend
-      navigate('/dashboard')
+      const session = await login(email, password) // asks the real backend
+      navigate(homePathFor(session.role)) // admin -> Dashboard, staff -> Point of Sale
     } catch (err) {
       setError(err.isAppError ? err.message : getErrorMessage(err)) // e.g. "Invalid email or password" or "Cannot reach the server..."
     } finally {

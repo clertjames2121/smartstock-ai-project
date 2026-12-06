@@ -35,7 +35,8 @@ router.post('/', wrap(async (req, res) => {
     if (!isWholeNumber(quantity) || Number(quantity) <= 0) {
       throw new HttpError(400, 'Quantity must be a whole number more than 0')
     }
-    cart[productId] = (cart[productId] || 0) + Number(quantity)
+    const id = Number(productId) // "1" and "1.0" are the same product, so they must share one cart line
+    cart[id] = (cart[id] || 0) + Number(quantity)
   }
 
   // The whole sale is ONE transaction: if anything fails, nothing is saved.

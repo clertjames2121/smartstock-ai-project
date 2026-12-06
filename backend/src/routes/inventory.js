@@ -50,16 +50,17 @@ router.get('/batches', wrap(async (req, res) => {
 // body: { productId, quantity, expiryDate, batchCode?, note? }
 // Always creates a NEW batch. If batchCode is empty, one is made for you (B-001, B-002...).
 router.post('/stock-in', requireRole('admin'), wrap(async (req, res) => {
-  const { productId, quantity, expiryDate, note } = req.body
+  const body = req.body ?? {} // if no JSON was sent, treat it as an empty object
+  const { productId, quantity, expiryDate, note } = body
   if (!productId || quantity === undefined || !expiryDate) {
     throw new HttpError(400, 'productId, quantity and expiryDate are required')
   }
   checkId(productId, 'productId')
   checkQuantity(quantity, 'quantity', 1)
   if (!isDate(expiryDate)) throw new HttpError(400, 'expiryDate must be a real date like 2026-12-31')
-  checkText(req.body.batchCode, 'Batch number', 50)
+  checkText(body.batchCode, 'Batch number', 50)
   checkText(note, 'Note', 255)
-  const typedCode = typeof req.body.batchCode === 'string' ? req.body.batchCode.trim() : ''
+  const typedCode = typeof body.batchCode === 'string' ? body.batchCode.trim() : ''
 
   // A transaction makes the batch row and the history row save together, or not at all.
   const conn = await pool.getConnection()
@@ -102,7 +103,8 @@ router.post('/stock-in', requireRole('admin'), wrap(async (req, res) => {
 //   - any other reason     -> only batches that are NOT expired
 // batchId is optional: when given, only that one batch is used (the Dispose button does this).
 router.post('/stock-out', requireRole('admin'), wrap(async (req, res) => {
-  const { productId, quantity, reason, note, batchId } = req.body
+  const body = req.body ?? {} // if no JSON was sent, treat it as an empty object
+  const { productId, quantity, reason, note, batchId } = body
   if (!productId || quantity === undefined || !reason) {
     throw new HttpError(400, 'productId, quantity and reason are required')
   }
@@ -179,7 +181,8 @@ router.post('/stock-out', requireRole('admin'), wrap(async (req, res) => {
 // POST /api/inventory/adjust   (damaged goods, recount, etc.)
 // body: { batchId, newQuantity, note? }
 router.post('/adjust', requireRole('admin'), wrap(async (req, res) => {
-  const { batchId, newQuantity, note } = req.body
+  const body = req.body ?? {} // if no JSON was sent, treat it as an empty object
+  const { batchId, newQuantity, note } = body
   if (!batchId || newQuantity === undefined) {
     throw new HttpError(400, 'batchId and newQuantity are required')
   }
@@ -214,8 +217,8 @@ router.post('/adjust', requireRole('admin'), wrap(async (req, res) => {
   }
 }))
 
-// GET /api/inventory/movements  -> the latest 100 stock movements (history)
-router.get('/movements', wrap(async (req, res) => {
+// GET /api/inventory/movements  -> the latest 100 stock movements (history). Admin only.
+router.get('/movements', requireRole('admin'), wrap(async (req, res) => {
   const [rows] = await pool.query(
     `SELECT m.*, p.name AS product_name, b.batch_code
      FROM stock_movements m

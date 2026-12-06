@@ -10,7 +10,8 @@ const fromApi = (p) => ({
   sellingPrice: Number(p.selling_price),
   reorderLevel: p.reorder_level,
   supplierId: p.supplier_id ?? '',
-  stock: Number(p.stock ?? 0),
+  stock: Number(p.stock ?? 0), // sellable units only (expired batches are not counted)
+  expiredStock: Number(p.expired_stock ?? 0),
   nearestExpiry: p.nearest_expiry || null,
 })
 

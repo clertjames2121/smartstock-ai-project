@@ -36,7 +36,7 @@ export default function Inventory() {
 
   const visibleProducts = products.filter((p) => {
     const q = search.trim().toLowerCase()
-    return !q || p.name.toLowerCase().includes(q) || p.sku.includes(q)
+    return !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)
   })
   const visibleMoves = movements.filter((m) => typeFilter === 'All' || m.type === typeFilter).slice(0, 100)
 

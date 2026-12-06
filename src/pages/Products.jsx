@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { PackagePlus, Pencil, Search, Trash2 } from 'lucide-react'
 import { useProducts } from '../context/ProductContext.jsx'
 import { getErrorMessage } from '../services/api.js'
-import { categories } from '../data/initialProducts.js'
+import { categories } from '../data/categories.js'
 import { getStockStatus, stockStatusStyle } from '../utils/stock.js'
 import { formatPHP } from '../utils/format.js'
 import Modal from '../components/Modal.jsx'
@@ -24,7 +24,7 @@ export default function Products() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return products.filter((p) =>
-      (!q || p.name.toLowerCase().includes(q) || p.sku.includes(q)) &&
+      (!q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q)) &&
       (category === 'All' || p.category === category) &&
       (status === 'All' || getStockStatus(p) === status)
     )

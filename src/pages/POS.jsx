@@ -32,7 +32,7 @@ export default function POS() {
   }, [batches])
 
   const q = search.trim().toLowerCase()
-  const matches = products.filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.includes(q))
+  const matches = products.filter((p) => !q || p.name.toLowerCase().includes(q) || p.sku.toLowerCase().includes(q))
 
   // Cart lines with full product info and line totals.
   const lines = cart
@@ -69,7 +69,7 @@ export default function POS() {
   // Press Enter after typing/scanning a barcode: exact SKU match, or the only search result.
   const handleSearchKey = (e) => {
     if (e.key !== 'Enter') return
-    const exact = products.find((p) => p.sku === search.trim())
+    const exact = products.find((p) => p.sku.toLowerCase() === search.trim().toLowerCase())
     const target = exact || (matches.length === 1 ? matches[0] : null)
     if (target) { addToCart(target); setSearch('') }
     else setMessage('No single product matches. Pick one from the list.')

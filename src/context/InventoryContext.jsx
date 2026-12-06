@@ -17,6 +17,7 @@ const InventoryContext = createContext(null)
 
 export function InventoryProvider({ children }) {
   const { admin } = useAuth()
+  const isAdmin = admin?.role === 'admin' // only admins may read the movement history (the backend refuses staff)
   const { reload: reloadProducts } = useProducts()
   const [batches, setBatches] = useState([])
   const [movements, setMovements] = useState([])
@@ -27,7 +28,7 @@ export function InventoryProvider({ children }) {
   const load = async () => {
     const [newBatches, newMovements] = await Promise.all([
       inventoryService.getBatches(),
-      inventoryService.getMovements(),
+      isAdmin ? inventoryService.getMovements() : Promise.resolve([]),
     ])
     setBatches(newBatches)
     setMovements(newMovements)
@@ -44,7 +45,7 @@ export function InventoryProvider({ children }) {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isAdmin])
 
   // Load after login (the backend needs the token). Clear everything after logout.
   useEffect(() => {

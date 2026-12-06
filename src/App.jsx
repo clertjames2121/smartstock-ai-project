@@ -12,7 +12,6 @@ import Suppliers from './pages/Suppliers.jsx'
 import Reports from './pages/Reports.jsx'
 import Forecasting from './pages/Forecasting.jsx'
 import Settings from './pages/Settings.jsx'
-import ComingSoon from './pages/ComingSoon.jsx'
 
 // Pages behind the login. Not signed in -> send to /login.
 // Signed in but the role may not open this page -> send to that role's home page.
@@ -51,10 +50,6 @@ export default function App() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/forecasting" element={<Forecasting />} />
         <Route path="/settings" element={<Settings />} />
-        {/* Every module that is not built yet shows a Coming Soon page */}
-        {navItems.filter((item) => !item.ready).map((item) => (
-          <Route key={item.path} path={item.path} element={<ComingSoon title={item.label} />} />
-        ))}
       </Route>
       <Route path="*" element={<HomeRedirect />} />
     </Routes>
