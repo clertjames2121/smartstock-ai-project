@@ -191,5 +191,53 @@ Returns: `{ "ok": true }`
 - A wrong current password returns **400** `Current password is incorrect` (not 401, because the frontend signs the user out on every 401).
 - The password is stored as a bcrypt hash. Tokens that were already issued stay valid until they expire (8 hours).
 
+## Forecast
+Admin only (staff get 403). Calculated from the database on every request (no cached or sample data). It is simple arithmetic on your own sales history, NOT machine learning, so every number can be checked by hand. No database change is needed (no migration): it only reads `products`, `batches`, `sales` and `sale_items`.
+
+**GET /forecast?days=30**
+`days` = how many days of sales history to look at (whole number 7 to 90, default 30; anything else returns 400).
+```
+{
+  "assumptions": { "windowDays": 30, "historyDays": 30, "coverDays": 14, "safetyDays": 3,
+                   "criticalDays": 3, "soonDays": 7, "expirySoonDays": 7, "expiryWarningDays": 30 },
+  "hasSalesData": true,
+  "summary": { "products": 12, "unitsSold": 3328, "averageDailyUnits": 110.93, "outOfStock": 1, "stockoutRisk": 5,
+               "needReorder": 11, "productsAtExpiryRisk": 1, "unitsAtRisk": 13, "costAtRisk": 312, "expiredUnits": 0 },
+  "daily": [{ "day": "2026-12-04", "units": 16 }],
+  "products": [{
+    "productId": 2, "name": "Milk", "sku": "MILK", "category": "Dairy",
+    "sellableStock": 25, "expiredUnits": 8, "reorderLevel": 10,
+    "unitsSold": 30, "avgDaily": 1, "trendPct": 0, "forecast7": 7, "forecast30": 30,
+    "daysLeft": 25, "stockoutRisk": "ok", "suggestedReorder": 0,
+    "expiryRisk": "high", "unitsAtRisk": 5, "costAtRisk": 275,
+    "riskBatches": [{ "batchCode": "M-1", "quantity": 5, "expiryDate": "2026-12-08", "daysLeft": 3, "unitsAtRisk": 2 }]
+  }],
+  "fastMoving": [{ "productId": 3, "name": "Bread", "avgDaily": 3, "sellableStock": 6 }],
+  "slowMoving": [{ "productId": 6, "name": "Sugar", "avgDaily": 0, "sellableStock": 40 }]
+}
+```
+How each number is worked out:
+- **Days of history** (`historyDays`) = the chosen days, but never more than the days since the shop's FIRST sale. A shop that started selling 4 days ago is averaged over 4 days, not 30.
+- **Average daily sales** (`avgDaily`) = units sold in those days / `historyDays`. Units come from `sale_items` (what the Point of Sale sold). Stock-outs and adjustments are not demand.
+- **Next 7 / 30 days** (`forecast7`, `forecast30`) = average daily sales x 7 / x 30, rounded. It assumes the next days sell like the past days.
+- **Trend** (`trendPct`) = units sold in the last 7 days compared with the 7 days before, in percent. It does not depend on `days`. It is `null` when the shop has less than 14 days of sales or nothing was sold in the earlier 7 days.
+- **Sellable stock** = quantity in batches that are NOT expired (the Point of Sale never sells expired stock). Expired units are reported separately as `expiredUnits`.
+- **Days of stock left** (`daysLeft`, 1 decimal) = sellable stock / average daily sales. `null` when nothing was sold.
+- **Stockout risk** (`stockoutRisk`): `out` = no sellable stock; `critical` = lasts 3 days or less; `soon` = 7 days or less; `ok` = longer; `none` = there is stock but no recent sales.
+- **Suggested reorder** (`suggestedReorder`) = the larger of (average daily sales x (14 cover days + 3 safety days), rounded up) and the product's `reorder_level`, minus sellable stock. Never below 0.
+- **Expiration risk**: the batches that still have stock are checked in the order the Point of Sale sells them (earliest expiry first). Units that can be sold before a batch expires = days until expiry x average daily sales, minus what earlier batches already use (rounded down). The rest are `unitsAtRisk`; `costAtRisk` = those units x the product's cost price. `expiryRisk`: `high` = the first at-risk batch expires within 7 days, `medium` = within 30 days, `low` = later, `none` = nothing at risk. `riskBatches` lists the at-risk batches, earliest first.
+- With NO sales in the chosen days, `hasSalesData` is false and `expiryRisk` is `unknown` (otherwise every product would look like it expires). The other fields are still sent, with zeros.
+- `fastMoving` = the 5 products with the highest average daily sales. `slowMoving` = the 5 lowest among products with sellable stock that are not already in `fastMoving`.
+- `daily` has one row per day for `historyDays` days, oldest first, with 0 for days without sales.
+- The rules (14, 3, 7, 30) are constants at the top of `src/routes/forecast.js`.
+
+**POST /forecast/explain** (Module 10b: "Explain with AI")
+Admin only. Body: `{ "days": 30 }` (same rule as above: 7 to 90, default 30). Answer: `{ "explanation": "plain-English text", "model": "gemini-3.5-flash-lite" }`.
+- The backend calculates the forecast again from the database and sends a short summary (the totals and up to 12 products that need attention, most urgent first) to Google Gemini, which only WRITES about those numbers. Nothing in the request except `days` is sent on, so a client cannot give the AI made-up numbers.
+- Setup: put a key from https://aistudio.google.com/apikey in `backend/.env` as `GEMINI_API_KEY`, then restart the backend. `GEMINI_MODEL` (default `gemini-3.5-flash-lite`, a fast light model) is the model name. Bigger models can take 5 to 10 seconds, so test a model before you switch to it. Google also renames and retires models now and then, so change it if Gemini says it is not found. The key is sent in a request header and is never put in an answer, a message or the log. Without a key everything else still works.
+- Errors: 400 = bad `days`, or no sales in those days (nothing to explain); 401/403 = not logged in / not an admin; 429 = the free Gemini limit was reached; 502 = Gemini refused the request (check the key and model), had a problem, sent no text, or could not be reached (no internet); 504 = Gemini was reachable but took longer than 20 seconds (try again, or use a faster model); 503 = `GEMINI_API_KEY` is not set.
+- What leaves your computer: product names, stock, sales and expiry numbers. Google says content sent on the free tier may be used to improve its products, so keep private information out of product names.
+- Optional `.env` settings used by the tests: `GEMINI_BASE_URL` (a fake Gemini on this computer) and `GEMINI_TIMEOUT_MS`.
+
 ## Not built yet
-AI forecasting, barcode lookup.
+Barcode lookup, a machine-learning (scikit-learn) forecast service.

@@ -21,7 +21,20 @@ Demo login: admin@smartstock.com / admin123 (frontend demo only, not real securi
 - src/context/SettingsContext.jsx: loads the settings after login. src/services/settingsService.js: the API calls. src/pages/Settings.jsx: the page.
 - Existing database? Run `backend/migrations/003_add_settings.sql` once (phpMyAdmin SQL tab) before starting the backend.
 
+## AI Forecasting (Module 10)
+- The Forecasting page (admin only) shows estimates from your own sales history, stock and expiry dates: average daily sales, next 7 / 30 days, days of stock left, stockout risk, suggested reorder quantity, expiration risk, fast and slow movers. It is simple arithmetic, not machine learning; the formulas are written on the page and in `backend/API.md`.
+- All numbers are calculated by the backend (`backend/src/routes/forecast.js`, `GET /api/forecast?days=30`). No database change and no new package is needed.
+- src/services/forecastService.js: the API call. src/utils/forecast.js: labels and colors. src/pages/Forecasting.jsx: the page.
+- The page is empty until the shop has sales. Make some sales on the Point of Sale page first, or for a demo run `node scripts/seedSales.js` in the backend folder to add 30 days of sample sales (see backend/README.md).
+
+### Explain with AI (Module 10b, optional)
+- The "Explain with AI" button asks Google Gemini to write a short plain-English explanation of the numbers on the page. The AI only writes about numbers your own code already calculated; it never calculates anything. If it is not set up, the rest of the page works as before.
+- Setup: get a free key at https://aistudio.google.com/apikey, add it to `backend/.env` as `GEMINI_API_KEY=your-key`, and restart the backend. Never put the key in the frontend and never commit `.env` (it is already in `.gitignore`).
+- `GEMINI_MODEL` in `backend/.env` is the model name. Google renames and retires models, so if the button says Gemini refused the request, check the key and the model name at https://ai.google.dev/gemini-api/docs/models.
+- The free tier has lower rate limits (the button then says the free limit was reached; wait a minute). Google says content sent on the free tier may be used to improve its products. The button sends product names, stock, sales and expiry numbers, so keep private information out of product names.
+- Code: backend/src/gemini.js (the Gemini call) and `POST /api/forecast/explain` in backend/src/routes/forecast.js. Details and error codes are in `backend/API.md`.
+
 ## Tests
-    npm test                    # frontend helper tests (Reports + Settings), no server needed
+    npm test                    # frontend helper tests (Reports, Settings, Forecasting), no server needed
     cd backend && npm test      # backend API tests (MySQL must be running)
     npm run check-api           # needs the backend running; add -- --write to also test saving

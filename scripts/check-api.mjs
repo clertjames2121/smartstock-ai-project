@@ -27,6 +27,8 @@ const sales = await import('../src/services/salesService.js')
 const dashboard = await import('../src/services/dashboardService.js')
 const reports = await import('../src/services/reportService.js')
 const settings = await import('../src/services/settingsService.js')
+const forecast = await import('../src/services/forecastService.js')
+const { addDays } = await import('../src/utils/expiry.js')
 
 let passed = 0
 let failed = 0
@@ -237,6 +239,40 @@ await step('getInventoryReport matches the product list and the dashboard', asyn
   if (statusTotal !== batches.length) throw new Error(`${statusTotal} batch(es) by status vs ${batches.length} batch(es) with stock`)
   return `${units} unit(s), cost value ${costValue}`
 })
+
+// ---- Module 10: AI Forecasting (read-only checks: nothing is changed) ----
+await step('getForecast stock matches the product list (sellable + expired = total stock)', async () => {
+  const f = await forecast.getForecast(30)
+  const list = await products.getProducts()
+  if (f.products.length !== list.length) throw new Error(`${f.products.length} vs ${list.length} product(s)`)
+  for (const p of list) {
+    const row = f.products.find((r) => r.productId === p.id)
+    if (!row) throw new Error(`${p.name} is missing from the forecast`)
+    if (row.stock + row.expiredUnits !== p.stock) throw new Error(`${p.name}: ${row.stock} + ${row.expiredUnits} expired vs ${p.stock} in stock`)
+  }
+  return `${list.length} product(s)`
+})
+await step('getForecast units sold match the Sales report for the same days', async () => {
+  const f = await forecast.getForecast(30)
+  const report = await reports.getSalesReport(addDays(-29), addDays(0))
+  if (f.summary.unitsSold !== report.summary.units) throw new Error(`${f.summary.unitsSold} vs ${report.summary.units} unit(s) in the sales report`)
+  const bySum = f.products.reduce((sum, p) => sum + p.unitsSold, 0)
+  if (bySum !== f.summary.unitsSold) throw new Error(`products add up to ${bySum}, summary says ${f.summary.unitsSold}`)
+  return `${f.summary.unitsSold} unit(s), ${f.assumptions.historyDays} day(s) of history`
+})
+await step('getForecast numbers are sensible (no negatives, risk codes known)', async () => {
+  const f = await forecast.getForecast(14)
+  for (const p of f.products) {
+    for (const n of [p.stock, p.avgDaily, p.forecast7, p.forecast30, p.reorder, p.unitsAtRisk]) {
+      if (n < 0 || !Number.isFinite(n)) throw new Error(`${p.name} has an invalid number`)
+    }
+    if (!['out', 'critical', 'soon', 'ok', 'none'].includes(p.stockoutRisk)) throw new Error(`${p.name}: unknown stockout risk`)
+    if (p.stock === 0 && p.stockoutRisk !== 'out') throw new Error(`${p.name} has no stock but is not marked out`)
+  }
+  return `${f.products.length} product(s) checked`
+})
+await expectError('getForecast rejects a window outside 7 to 90 days', () => forecast.getForecast(5), 'days must be')
+await expectError('explainForecast rejects a window outside 7 to 90 days (no AI call is made)', () => forecast.explainForecast(5), 'days must be')
 
 // ---- Module 9: Settings (read-only checks: nothing is changed) ----
 await step('getSettings (names are camelCase, switches are real booleans)', async () => {

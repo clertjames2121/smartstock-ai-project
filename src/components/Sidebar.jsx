@@ -46,7 +46,6 @@ export default function Sidebar({ open, onClose }) {
             </NavLink>
           ))}
         </nav>
-        <p className="px-5 py-4 text-xs text-slate-500">Frontend demo (mock data)</p>
       </aside>
     </>
   )
