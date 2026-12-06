@@ -21,7 +21,7 @@ router.get('/', requireRole('admin'), wrap(async (req, res) => {
   // Total products and total units in stock
   const [[counts]] = await pool.query(
     `SELECT (SELECT COUNT(*) FROM products) AS totalProducts,
-            (SELECT COALESCE(SUM(quantity), 0) FROM batches) AS totalStock`
+            (SELECT COALESCE(SUM(quantity), 0) FROM batches WHERE expiry_date >= CURDATE()) AS totalStock`
   )
 
   // Today's sales count and revenue
@@ -30,11 +30,11 @@ router.get('/', requireRole('admin'), wrap(async (req, res) => {
      FROM sales WHERE DATE(created_at) = CURDATE()`
   )
 
-  // Low stock: total stock is at or below the product's reorder level (rule-based alert)
+  // Low stock: SELLABLE stock (expired batches do not count) is at or below the product's reorder level (rule-based alert)
   const [lowStock] = await pool.query(
     `SELECT p.id, p.name, p.reorder_level, COALESCE(SUM(b.quantity), 0) AS stock
      FROM products p
-     LEFT JOIN batches b ON b.product_id = p.id
+     LEFT JOIN batches b ON b.product_id = p.id AND b.expiry_date >= CURDATE()
      GROUP BY p.id, p.name, p.reorder_level
      HAVING stock <= p.reorder_level`
   )

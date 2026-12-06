@@ -106,7 +106,7 @@ export function StockOutForm({ products, defaultProductId, onSubmit, onCancel })
   return (
     <form onSubmit={submit} className="space-y-4">
       <ProductSelect products={products} value={productId} onChange={(v) => { setProductId(v); setError('') }} />
-      <p className="text-xs text-slate-500">Total on hand: {product?.stock}. Stock is taken from the earliest-expiring batch first (FEFO).</p>
+      <p className="text-xs text-slate-500">Sellable on hand: {product?.stock} (expired units are not counted). Stock is taken from the earliest-expiring batch first (FEFO).</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Quantity">
           <input type="number" min="1" step="1" required value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass} />

@@ -73,6 +73,7 @@ CREATE TABLE sale_items (
   unit_price DECIMAL(10,2) NOT NULL,
   FOREIGN KEY (sale_id) REFERENCES sales(id) ON DELETE CASCADE,
   FOREIGN KEY (product_id) REFERENCES products(id)
+  -- batch_id has no foreign key on purpose: the demo seeder (scripts/seedSales.js) uses batch_id 0 for products that have no batch.
 );
 
 -- Business-wide settings (Module 9). The business has ONE row, so id is always 1.

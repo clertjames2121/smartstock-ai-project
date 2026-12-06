@@ -422,27 +422,27 @@ describe('GET /reports/inventory', () => {
     assert.equal(status, 200)
     assert.deepEqual(body.summary, {
       totalProducts: 4,
-      unitsInStock: 134, // 30 + 4 + 100 + 0 (the empty batch adds nothing)
-      costValue: 5770, // 30x55 + 4x30 + 100x40
-      retailValue: 8430, // 30x75 + 4x45 + 100x60
+      unitsInStock: 124, // 20 + 4 + 100 + 0 (expired and empty batches add nothing)
+      costValue: 5220, // 20x55 + 4x30 + 100x40
+      retailValue: 7680, // 20x75 + 4x45 + 100x60
       expiredUnits: 10,
       expiredCostValue: 550, // 10 x 55
     })
   })
 
-  test('stock value includes expired units still on hand', async () => {
+  test('stock value excludes expired units (they are reported separately)', async () => {
     const { body } = await asAdmin('/reports/inventory')
-    // Milk: all 30 units (10 expired + 20 good) are counted in the value
+    // Milk: only the 20 good units count (the 10 expired ones are in summary.expiredUnits)
     const dairy = body.byCategory.find((c) => c.category === 'Dairy')
-    assert.equal(dairy.units, 30)
-    assert.equal(dairy.costValue, 1650)
+    assert.equal(dairy.units, 20)
+    assert.equal(dairy.costValue, 1100)
   })
 
   test('by category: products without a category become "Uncategorized", biggest cost value first', async () => {
     const { body } = await asAdmin('/reports/inventory')
     assert.deepEqual(body.byCategory, [
       { category: 'Uncategorized', products: 1, units: 100, costValue: 4000, retailValue: 6000 },
-      { category: 'Dairy', products: 1, units: 30, costValue: 1650, retailValue: 2250 },
+      { category: 'Dairy', products: 1, units: 20, costValue: 1100, retailValue: 1500 },
       { category: 'Bakery', products: 1, units: 4, costValue: 120, retailValue: 180 },
       { category: 'Drinks', products: 1, units: 0, costValue: 0, retailValue: 0 },
     ])
@@ -474,8 +474,8 @@ describe('GET /reports/inventory', () => {
     await db.query("INSERT INTO batches (product_id, batch_code, quantity, expiry_date) VALUES (4, 'S-1', 50, DATE_ADD(CURDATE(), INTERVAL 60 DAY))")
     try {
       const { body } = await asAdmin('/reports/inventory')
-      assert.equal(body.summary.unitsInStock, 184)
-      assert.equal(body.summary.costValue, 5770 + 500) // 50 x 10 more
+      assert.equal(body.summary.unitsInStock, 174)
+      assert.equal(body.summary.costValue, 5220 + 500) // 50 x 10 more
       assert.ok(!body.lowStock.some((p) => p.name === 'Soda'), 'Soda is no longer low')
     } finally {
       await db.query("DELETE FROM batches WHERE batch_code = 'S-1'")

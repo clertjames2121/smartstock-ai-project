@@ -1,6 +1,7 @@
 import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
 import { pool, checkDatabase } from './db.js'
 import { requireAuth } from './middleware/auth.js'
 import authRoutes from './routes/auth.js'
@@ -30,6 +31,8 @@ const app = express()
 const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:5173,http://127.0.0.1:5173')
   .split(',')
   .map((origin) => origin.trim())
+// helmet adds safe security headers. The API is called from another address (the Vite app), so CORP is relaxed.
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
 app.use(cors({ origin: allowedOrigins }))
 app.use(express.json()) // read JSON sent in requests
 

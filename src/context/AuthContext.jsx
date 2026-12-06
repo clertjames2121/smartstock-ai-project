@@ -58,6 +58,7 @@ export function AuthProvider({ children }) {
     const session = { email: info.username, name: info.name, role: info.role } // the app uses "email", the API says "username"
     localStorage.setItem(PROFILE_KEY, JSON.stringify(session))
     setAdmin(session)
+    return session // the Login page uses session.role to pick the first page
   }
 
   // Saves a new display name in the database, then updates the name shown in the header.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { categories } from '../data/initialProducts.js'
+import { categories } from '../data/categories.js'
 import { useProducts } from '../context/ProductContext.jsx'
 import { useSuppliers } from '../context/SupplierContext.jsx'
 import { getErrorMessage } from '../services/api.js'

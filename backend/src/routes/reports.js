@@ -163,10 +163,10 @@ router.get('/best-sellers', wrap(async (req, res) => {
 // GET /api/reports/inventory
 // A snapshot of stock right now (it has no date filter).
 router.get('/inventory', wrap(async (req, res) => {
-  // One row per product with its total stock. The other queries build on this.
+  // One row per product with its SELLABLE stock (expired batches are reported separately below). The other queries build on this.
   const perProduct = `
     SELECT p.id, p.name, p.sku, p.category, p.cost_price, p.selling_price, p.reorder_level,
-           COALESCE((SELECT SUM(b.quantity) FROM batches b WHERE b.product_id = p.id), 0) AS stock
+           COALESCE((SELECT SUM(b.quantity) FROM batches b WHERE b.product_id = p.id AND b.expiry_date >= CURDATE()), 0) AS stock
     FROM products p`
 
   const [[totals]] = await pool.query(

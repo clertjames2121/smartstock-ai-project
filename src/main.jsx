@@ -5,7 +5,6 @@ import App from './App.jsx'
 import { AuthProvider } from './context/AuthContext.jsx'
 import { ProductProvider } from './context/ProductContext.jsx'
 import { InventoryProvider } from './context/InventoryContext.jsx'
-import { SalesProvider } from './context/SalesContext.jsx'
 import { SupplierProvider } from './context/SupplierContext.jsx'
 import { SettingsProvider } from './context/SettingsContext.jsx'
 import './index.css'
@@ -16,13 +15,11 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <ProductProvider>
           <InventoryProvider>
-            <SalesProvider>
-              <SupplierProvider>
-                <SettingsProvider>
-                  <App />
-                </SettingsProvider>
-              </SupplierProvider>
-            </SalesProvider>
+            <SupplierProvider>
+              <SettingsProvider>
+                <App />
+              </SettingsProvider>
+            </SupplierProvider>
           </InventoryProvider>
         </ProductProvider>
       </AuthProvider>

@@ -69,6 +69,7 @@ function handleDbError(err) {
 
 // GET /api/products?q=milk&category=Dairy
 // Stock is not stored on the product. We add up its batches.
+// `stock` counts only units that can still be sold (not expired). Expired units are sent as `expired_stock`.
 router.get('/', wrap(async (req, res) => {
   const { q = '', category } = req.query
   const params = [`%${q}%`, `%${q}%`]
@@ -76,11 +77,13 @@ router.get('/', wrap(async (req, res) => {
   // The batches are added up first (one row per product), then joined to the products.
   let sql = `SELECT p.*,
                     COALESCE(s.stock, 0) AS stock,
+                    COALESCE(s.expired_stock, 0) AS expired_stock,
                     s.nearest_expiry
              FROM products p
              LEFT JOIN (
                SELECT product_id,
-                      SUM(quantity) AS stock,
+                      SUM(CASE WHEN expiry_date >= CURDATE() THEN quantity ELSE 0 END) AS stock,
+                      SUM(CASE WHEN expiry_date < CURDATE() THEN quantity ELSE 0 END) AS expired_stock,
                       MIN(CASE WHEN quantity > 0 THEN expiry_date END) AS nearest_expiry
                FROM batches
                GROUP BY product_id
@@ -93,16 +96,19 @@ router.get('/', wrap(async (req, res) => {
   sql += ' ORDER BY p.name'
 
   const [rows] = await pool.query(sql, params)
+  // Staff need prices and stock for the POS, but not what the shop paid for the goods.
+  if (req.admin?.role !== 'admin') rows.forEach((row) => { delete row.cost_price })
   res.json(rows)
 }))
 
 // POST /api/products  -> add one
 router.post('/', requireRole('admin'), wrap(async (req, res) => {
-  const { name, sku, selling_price } = req.body
+  const body = req.body ?? {} // if no JSON was sent, treat it as an empty object
+  const { name, sku, selling_price } = body
   if (!name || !sku || selling_price === undefined) {
     throw new HttpError(400, 'Product name, SKU/barcode and selling price are required')
   }
-  const data = pick(req.body)
+  const data = pick(body)
   checkProduct(data)
   try {
     const [result] = await pool.query('INSERT INTO products SET ?', [data])
@@ -115,7 +121,7 @@ router.post('/', requireRole('admin'), wrap(async (req, res) => {
 // PUT /api/products/:id  -> edit one
 router.put('/:id', requireRole('admin'), wrap(async (req, res) => {
   const id = productId(req)
-  const data = pick(req.body)
+  const data = pick(req.body ?? {}) // if no JSON was sent, treat it as an empty object
   if (Object.keys(data).length === 0) throw new HttpError(400, 'Nothing to update')
   checkProduct(data)
   try {

@@ -1,20 +1,36 @@
-# SmartStock AI (Phase 1: Frontend Foundation)
+# SmartStock AI
 
-## Run
-    npm install
-    npm run dev      # open the URL shown (usually http://localhost:5173)
-    npm run build    # production build check
+Inventory, expiration and point-of-sale system for a small grocery. React (Vite) frontend + Express 5 + MySQL backend.
+Features: products, batches with expiry (FEFO), stock in/out, POS with receipts, suppliers, reports, rule-based forecasting
+and an optional "Explain with AI" button (Google Gemini).
 
-Demo login: admin@smartstock.com / admin123 (frontend demo only, not real security)
+## Setup
+1. **Database:** start MySQL (XAMPP is fine) and run `backend/schema.sql` in phpMyAdmin. For an existing database, run the
+   newest files in `backend/migrations/` once (001 to 003).
+2. **Backend:**
+       cd backend
+       copy .env.example to .env and fill in DB_PASSWORD and JWT_SECRET
+       npm install
+       node scripts/seedAdmin.js      # creates admin@smartstock.com (change the password after the first login!)
+       node scripts/seedStaff.js      # optional: a staff account
+       npm start                      # API on http://localhost:4000
+3. **Frontend** (project root):
+       npm install
+       npm run dev                    # open http://localhost:5173
+
+## Roles
+- **admin** (owner): everything. Dashboard, Products, Inventory, Expiration, POS, Suppliers, Reports, Forecasting, Settings.
+- **staff** (counter): Point of Sale and Expiration only. Staff never receive cost prices or stock-movement history.
+- Roles are enforced by the backend on every request (read from the database, not from the login token). The frontend only hides menus.
+
+## Time zone and stock rules
+- `DB_TIMEZONE` in `backend/.env` (default `+08:00`) sets the time zone MySQL uses for "today" and for sale times.
+- "Stock" always means units that can still be sold (batches not expired). Expired units are reported separately.
 
 ## Structure
-- src/context/AuthContext.jsx: demo login state (saved in LocalStorage)
-- src/data/navigation.js: sidebar items and which modules are ready
-- src/data/mockData.js: sample dashboard data
-- src/layouts/DashboardLayout.jsx: sidebar + header + page area
-- src/components/: Sidebar, Header, Card, StatCard
-- src/pages/: Login, Dashboard, ComingSoon
-- src/App.jsx: routes and login protection
+- `src/context/`: login, products, inventory, suppliers and settings state (all loaded from the backend)
+- `src/services/`: one file per API area; `src/pages/`: one file per screen; `src/features/reports/`: report tabs
+- `backend/src/routes/`: the API; `backend/API.md` documents it
 
 ## Settings (Module 9)
 - Business information, alert switches, admin display name and password are stored in the database and handled by the backend (`/api/settings`, see `backend/API.md`).

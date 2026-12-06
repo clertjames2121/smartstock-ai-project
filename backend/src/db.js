@@ -1,6 +1,11 @@
 import mysql from 'mysql2/promise'
 import 'dotenv/config'
 
+// The time zone MySQL uses for CURDATE(), NOW() and the created_at columns, so "today" is the shop's today.
+// Change DB_TIMEZONE in .env (format +08:00 or -05:00). Default: Philippines.
+const tzSetting = (process.env.DB_TIMEZONE || '+08:00').trim()
+const timezone = /^[+-]\d{2}:\d{2}$/.test(tzSetting) ? tzSetting : '+08:00'
+
 // A pool keeps several connections open and reuses them,
 // instead of opening a new connection for every request.
 export const pool = mysql.createPool({
@@ -11,6 +16,12 @@ export const pool = mysql.createPool({
   database: process.env.DB_NAME,
   dateStrings: true, // dates come back as 'YYYY-MM-DD' text, which avoids timezone problems
   connectionLimit: 10,
+  timezone,
+})
+
+// Every new connection in the pool starts with the same time zone.
+pool.pool.on('connection', (connection) => {
+  connection.query('SET time_zone = ?', [timezone])
 })
 
 // The tables created by schema.sql. The server checks that they exist when it starts.
