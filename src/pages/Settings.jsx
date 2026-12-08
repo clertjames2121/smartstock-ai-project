@@ -9,8 +9,8 @@ import { formatPHP } from '../utils/format.js'
 import { businessFormError, passwordFormError, profileFormError } from '../utils/settingsForm.js'
 import Card from '../components/Card.jsx'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-slate-50 disabled:text-slate-500'
-const saveButton = 'rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60'
+const inputClass = 'mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-sage-100 disabled:bg-paper-2 disabled:text-muted'
+const saveButton = 'rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60'
 
 function useSave() {
   const [status, setStatus] = useState({ saving: false, message: '', error: '' })
@@ -35,7 +35,7 @@ function useSave() {
 function SaveNote({ status }) {
   if (status.saving) {
     return (
-      <span className="flex items-center gap-1 text-sm text-slate-500" role="status">
+      <span className="flex items-center gap-1 text-sm text-muted" role="status">
         <Loader2 size={14} className="animate-spin" /> Saving...
       </span>
     )
@@ -57,7 +57,7 @@ function Toggle({ checked, onChange, label, description, disabled }) {
     <label className={`flex items-center justify-between gap-4 py-3 ${disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'}`}>
       <span>
         <span className="block text-sm font-medium">{label}</span>
-        <span className="block text-xs text-slate-500">{description}</span>
+        <span className="block text-xs text-muted">{description}</span>
       </span>
       <input
         type="checkbox"
@@ -137,12 +137,12 @@ function BusinessCard() {
         {field('Address', 'address')}
         {field('Receipt footer message', 'receiptFooter')}
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted">
           The name, address, phone and footer appear on printed receipts.
         </p>
 
         {!canEdit && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted">
             Only administrators can edit business information.
           </p>
         )}
@@ -207,7 +207,7 @@ function ProfileCard() {
           </label>
         </div>
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted">
           Your display name is shown in the header. The login email and role cannot be changed here.
         </p>
 
@@ -272,7 +272,7 @@ function PasswordCard() {
           {field('Confirm new password', 'confirm', 'new-password')}
         </div>
 
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-muted">
           Use at least 8 characters. You stay signed in after changing it.
         </p>
 
@@ -305,7 +305,7 @@ function NotificationCard() {
 
   return (
     <Card title="Notification preferences">
-      <div className="divide-y divide-slate-100">
+      <div className="divide-y divide-line">
         <Toggle
           checked={settings.lowStockAlerts}
           disabled={status.saving || !canEdit}
@@ -328,12 +328,12 @@ function NotificationCard() {
       </div>
 
       {!canEdit && (
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-muted">
           Only administrators can change notification preferences.
         </p>
       )}
 
-      <p className="mt-1 text-xs text-slate-400">
+      <p className="mt-1 text-xs text-muted">
         These are rule-based alerts, not AI. They are business-wide: they apply to everyone who uses this system.
       </p>
     </Card>
@@ -345,17 +345,18 @@ export default function Settings() {
   const { loaded, loading, error, reload } = useSettings()
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Settings</h1>
-        <p className="text-sm text-slate-500">
+    <div className="max-w-3xl space-y-7">
+      <div className="border-b border-line pb-6">
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.11em] text-muted">Store</p>
+        <h1>Settings</h1>
+        <p className="mt-1 text-sm text-muted">
           Saved in the database, so every device sees the same settings
         </p>
       </div>
 
       {!loaded && !error && (
         <p
-          className="flex items-center justify-center gap-2 rounded-2xl bg-white p-10 text-sm text-slate-500 shadow-sm"
+          className="flex items-center justify-center gap-2 rounded-2xl bg-white p-10 text-sm text-muted shadow-sm"
           role="status"
         >
           <Loader2 size={16} className="animate-spin" /> Loading settings...
@@ -370,11 +371,11 @@ export default function Settings() {
           <p className="flex items-center justify-center gap-2 font-medium">
             <AlertTriangle size={16} /> Could not load the settings
           </p>
-          <p className="mt-1 text-slate-500">{error}</p>
+          <p className="mt-1 text-muted">{error}</p>
           <button
             onClick={reload}
             disabled={loading}
-            className="mt-4 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-60"
+            className="mt-4 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:opacity-60"
           >
             {loading ? 'Trying...' : 'Try again'}
           </button>
@@ -391,7 +392,7 @@ export default function Settings() {
             <p className="text-sm">
               Philippine Peso (PHP, ₱). Example: <b>{formatPHP(1234.5)}</b>
             </p>
-            <p className="mt-1 text-xs text-slate-400">
+            <p className="mt-1 text-xs text-muted">
               All prices use PHP. Other currencies are not supported.
             </p>
           </Card>

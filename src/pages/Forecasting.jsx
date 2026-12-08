@@ -16,10 +16,10 @@ const dayOptions = [7, 14, 30, 60, 90] // how many days of sales history to look
 const LIST_LIMIT = 8 // the lists on this page show the 8 most urgent products
 
 const Badge = ({ style }) => <span className={`rounded-full px-2 py-0.5 text-xs ${style.className}`}>{style.label}</span>
-const EmptyLine = ({ children }) => <p className="py-6 text-center text-sm text-slate-400">{children}</p>
+const EmptyLine = ({ children }) => <p className="py-6 text-center text-sm text-muted">{children}</p>
 
 const TrendCell = ({ pct }) => (
-  <span className={`inline-flex items-center gap-1 ${pct > 0 ? 'text-brand-600' : pct < 0 ? 'text-red-600' : 'text-slate-500'}`}>
+  <span className={`inline-flex items-center gap-1 ${pct > 0 ? 'text-brand-600' : pct < 0 ? 'text-red-600' : 'text-muted'}`}>
     {pct > 0 ? <TrendingUp size={14} /> : pct < 0 ? <TrendingDown size={14} /> : null}{trendText(pct)}
   </span>
 )
@@ -31,22 +31,23 @@ export default function Forecasting() {
   const { data, loading, error, retry } = useReport(() => getForecast(days), `${days}|${refreshKey}`)
 
   const dayButton = (n) =>
-    `rounded-lg border px-3 py-1.5 text-sm ${days === n ? 'border-brand-500 bg-brand-500 text-white' : 'border-slate-300 hover:bg-slate-50'}`
+    `rounded-xl border px-3 py-1.5 text-sm ${days === n ? 'border-ink bg-ink text-paper' : 'border-line hover:bg-paper-2'}`
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-6">
         <div>
-          <h1 className="text-2xl font-semibold">AI Forecasting</h1>
-          <p className="text-sm text-slate-500">Estimates worked out from the sales, products and stock saved in your database.</p>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.11em] text-muted">Planning</p>
+          <h1>AI Forecasting</h1>
+          <p className="mt-1 text-sm text-muted">Estimates worked out from the sales, products and stock saved in your database.</p>
         </div>
-        <button onClick={() => setRefreshKey((k) => k + 1)} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50">
+        <button onClick={() => setRefreshKey((k) => k + 1)} className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-paper-2">
           <RefreshCw size={16} /> Refresh
         </button>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
-        <span className="text-sm text-slate-500">Use the sales of the last</span>
+        <span className="text-sm text-muted">Use the sales of the last</span>
         {dayOptions.map((n) => <button key={n} onClick={() => setDays(n)} className={dayButton(n)}>{n} days</button>)}
       </div>
 
@@ -79,12 +80,12 @@ function AiExplanation({ days }) {
 
   return (
     <Card title="AI explanation">
-      <button onClick={ask} disabled={loading} className="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
+      <button onClick={ask} disabled={loading} className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
         <Sparkles size={16} /> {loading ? 'Asking Gemini...' : result ? 'Explain again' : 'Explain with AI'}
       </button>
-      {error && <p className="mt-3 rounded-lg bg-orange-50 p-3 text-sm text-orange-800" role="alert">{error}</p>}
+      {error && <p className="mt-3 rounded-xl bg-orange-50 p-3 text-sm text-orange-800" role="alert">{error}</p>}
       {result && <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-slate-700">{result.text}</p>}
-      <p className="mt-3 text-xs text-slate-400">
+      <p className="mt-3 text-xs text-muted">
         Written by Google Gemini. Clicking the button sends the numbers on this page (product names, stock and sales) to Google.
         The numbers themselves are calculated by your own code, and AI can make mistakes, so check before you order.
       </p>
@@ -139,25 +140,25 @@ function ForecastBody({ forecast, days }) {
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={chartData}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e8e1d5" />
               <XAxis dataKey="label" tickLine={false} fontSize={11} minTickGap={24} />
               <YAxis tickLine={false} width={40} allowDecimals={false} />
               <Tooltip />
-              <ReferenceLine y={summary.averageDaily} stroke="#f97316" strokeDasharray="6 4" />
-              <Line type="monotone" dataKey="units" name="Units sold" stroke="#16a34a" strokeWidth={3} dot={{ r: 2 }} />
+              <ReferenceLine y={summary.averageDaily} stroke="#c97b5a" strokeDasharray="6 4" />
+              <Line type="monotone" dataKey="units" name="Units sold" stroke="#4f7556" strokeWidth={3} dot={{ r: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         </div>
-        <p className="mt-2 text-xs text-slate-400">Green = units sold each day (all products). Dashed orange = the daily average, which is what the forecast uses.</p>
+        <p className="mt-2 text-xs text-muted">Green = units sold each day (all products). Dashed orange = the daily average, which is what the forecast uses.</p>
       </Card>
 
       <Card title="Demand forecast">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-slate-500">
+            <thead className="border-b border-line bg-paper text-xs uppercase tracking-wider text-muted">
               <tr><th className="py-2 font-medium">Product</th><th className="py-2 font-medium">Avg daily sales</th><th className="py-2 font-medium">Trend</th><th className="py-2 font-medium">Next 7 days</th><th className="py-2 text-right font-medium">Next 30 days</th></tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {demand.map((p) => (
                 <tr key={p.productId}>
                   <td className="py-2.5 font-medium">{p.name}</td><td className="py-2.5">{p.avgDaily}</td>
@@ -167,49 +168,49 @@ function ForecastBody({ forecast, days }) {
             </tbody>
           </table>
         </div>
-        <p className="mt-3 text-xs text-slate-400">Next 7 / 30 days = average daily sales x 7 / 30. Trend = the last 7 days compared with the 7 days before (shown when the shop has 14 days of sales).</p>
+        <p className="mt-3 text-xs text-muted">Next 7 / 30 days = average daily sales x 7 / 30. Trend = the last 7 days compared with the 7 days before (shown when the shop has 14 days of sales).</p>
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Stockout prediction">
           {stockouts.length === 0 ? <EmptyLine>No product is about to run out.</EmptyLine> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {stockouts.map((p) => (
                 <li key={p.productId} className="flex items-center justify-between py-2.5 text-sm">
-                  <span>{p.name} <span className="text-slate-400">· {p.stock} in stock</span></span>
-                  <span className="flex items-center gap-2 text-slate-500">{stockLastsText(p)}<Badge style={stockoutStyle[p.stockoutRisk]} /></span>
+                  <span>{p.name} <span className="text-muted">· {p.stock} in stock</span></span>
+                  <span className="flex items-center gap-2 text-muted">{stockLastsText(p)}<Badge style={stockoutStyle[p.stockoutRisk]} /></span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-xs text-slate-400">Days left = sellable stock divided by average daily sales. Critical = {rules.criticalDays} days or less, Soon = {rules.soonDays} days or less. Expired units are not counted as stock.</p>
+          <p className="mt-3 text-xs text-muted">Days left = sellable stock divided by average daily sales. Critical = {rules.criticalDays} days or less, Soon = {rules.soonDays} days or less. Expired units are not counted as stock.</p>
         </Card>
 
         <Card title="Suggested reorder quantities">
           {reorders.length === 0 ? <EmptyLine>Nothing needs to be ordered.</EmptyLine> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {reorders.map((p) => (
                 <li key={p.productId} className="flex items-center justify-between py-2.5 text-sm">
-                  <span>{p.name} <span className="text-slate-400">· {p.stock} in stock</span></span><span className="font-medium">Order {p.reorder}</span>
+                  <span>{p.name} <span className="text-muted">· {p.stock} in stock</span></span><span className="font-medium">Order {p.reorder}</span>
                 </li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-xs text-slate-400">Order up to the larger of: average daily sales x ({rules.coverDays} + {rules.safetyDays} safety days), or the product's reorder level. Minus the stock you have.</p>
+          <p className="mt-3 text-xs text-muted">Order up to the larger of: average daily sales x ({rules.coverDays} + {rules.safetyDays} safety days), or the product's reorder level. Minus the stock you have.</p>
         </Card>
       </div>
 
       <Card title="Expiration risk">
         {expiring.length === 0 ? <EmptyLine>At your current sales speed, all stock should be sold before it expires.</EmptyLine> : (
-          <ul className="divide-y divide-slate-100">
+          <ul className="divide-y divide-line">
             {expiring.map((p) => {
               const first = p.riskBatches[0] // the batch that expires first
               return (
                 <li key={p.productId} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                   <span>
-                    {p.name} <span className="text-slate-400">· batch {first.batchCode || '(no code)'} expires {formatDate(first.expiryDate)} ({describeDaysLeft(first.daysLeft)})</span>
+                    {p.name} <span className="text-muted">· batch {first.batchCode || '(no code)'} expires {formatDate(first.expiryDate)} ({describeDaysLeft(first.daysLeft)})</span>
                   </span>
-                  <span className="flex items-center gap-2 text-slate-500">
+                  <span className="flex items-center gap-2 text-muted">
                     {p.unitsAtRisk} unit(s) · {formatPHP(p.costAtRisk)}<Badge style={expiryRiskStyle[p.expiryRisk]} />
                   </span>
                 </li>
@@ -217,7 +218,7 @@ function ForecastBody({ forecast, days }) {
             })}
           </ul>
         )}
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-muted">
           Units that may not be sold before they expire = batch quantity minus (days until expiry x average daily sales). The earliest-expiring batch is sold first, like at the Point of Sale.
           High = the first at-risk batch expires within {rules.expirySoonDays} days, Medium = within {rules.expiryWarningDays} days, Low = later.
         </p>
@@ -226,23 +227,23 @@ function ForecastBody({ forecast, days }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card title="Fast-moving products">
           {fastMoving.length === 0 ? <EmptyLine>No sales yet.</EmptyLine> : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {fastMoving.map((p) => <li key={p.productId} className="flex justify-between py-2.5 text-sm"><span>{p.name}</span><span className="text-brand-600">{p.avgDaily}/day</span></li>)}
             </ul>
           )}
-          <p className="mt-3 text-xs text-slate-400">The 5 products with the highest average daily sales.</p>
+          <p className="mt-3 text-xs text-muted">The 5 products with the highest average daily sales.</p>
         </Card>
         <Card title="Slow-moving products">
           {slowMoving.length === 0 ? <EmptyLine>No slow-moving products.</EmptyLine> : (
-            <ul className="divide-y divide-slate-100">
-              {slowMoving.map((p) => <li key={p.productId} className="flex justify-between py-2.5 text-sm"><span>{p.name} <span className="text-slate-400">· {p.stock} in stock</span></span><span className="text-orange-600">{p.avgDaily}/day</span></li>)}
+            <ul className="divide-y divide-line">
+              {slowMoving.map((p) => <li key={p.productId} className="flex justify-between py-2.5 text-sm"><span>{p.name} <span className="text-muted">· {p.stock} in stock</span></span><span className="text-orange-600">{p.avgDaily}/day</span></li>)}
             </ul>
           )}
-          <p className="mt-3 text-xs text-slate-400">The 5 products with the lowest average daily sales that still have stock (products with no sales come first).</p>
+          <p className="mt-3 text-xs text-muted">The 5 products with the lowest average daily sales that still have stock (products with no sales come first).</p>
         </Card>
       </div>
 
-      <p className="rounded-2xl bg-white p-4 text-xs text-slate-500 shadow-sm">
+      <p className="rounded-2xl bg-white p-4 text-xs text-muted shadow-sm">
         <b>How to read this page:</b> these are simple averages of your own sales history, not a machine learning model. They assume the next days will sell like the last {rules.historyDays} day(s),
         so they cannot know about holidays, promotions or price changes.
       </p>

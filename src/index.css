@@ -2,11 +2,21 @@
 @tailwind components;
 @tailwind utilities;
 
-body { @apply bg-slate-100 text-slate-800 antialiased; }
+/* Page background, text and numbers (tabular figures keep columns of prices lined up). */
+body { @apply bg-paper font-sans text-ink antialiased; font-variant-numeric: tabular-nums; }
+
+/* Page titles use the serif face. `h1[class]` is more specific than the old text-2xl / font-semibold classes on the pages. */
+h1[class], h1 { font-family: 'DM Serif Display', Georgia, serif; font-weight: 400; letter-spacing: -0.02em; }
+h1[class] { font-size: 2rem; line-height: 1.15; }
+
+/* A clear keyboard focus ring everywhere. */
+button:focus-visible, a:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #4f7556; outline-offset: 2px; }
 
 /* Print only the receipt (Print receipt button on the POS page) */
 @media print {
   body * { visibility: hidden; }
   #receipt, #receipt * { visibility: visible; }
   #receipt { position: fixed; left: 0; top: 0; width: 80mm; }
+  /* the screen look (paper card) is not printed */
+  #receipt.receipt-paper { background: #fff; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
 }

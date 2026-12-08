@@ -12,7 +12,7 @@ export default function DashboardLayout() {
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Header onMenuClick={() => setSidebarOpen(true)} />
-        <main className="flex-1 p-4 sm:p-6">
+        <main className="flex-1 px-4 pb-16 pt-2 sm:px-8 lg:px-12">
           <Outlet />
         </main>
       </div>

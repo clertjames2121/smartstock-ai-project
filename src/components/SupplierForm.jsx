@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { getErrorMessage } from '../services/api.js'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+const inputClass = 'mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-sage-100'
 
 // Used for both Add and Edit. `supplier` is undefined when adding.
 // The products a supplier provides are NOT typed here: they are linked in the Products page.
@@ -50,11 +50,11 @@ export default function SupplierForm({ supplier, onSubmit, onCancel }) {
         Notes
         <textarea name="notes" value={form.notes} onChange={change} rows={3} maxLength={5000} className={inputClass} />
       </label>
-      <p className="text-xs text-slate-500">To link products to this supplier, choose the supplier when you add or edit a product.</p>
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+      <p className="text-xs text-muted">To link products to this supplier, choose the supplier when you add or edit a product.</p>
+      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-        <button type="submit" disabled={saving} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium hover:bg-paper-2 disabled:opacity-60">Cancel</button>
+        <button type="submit" disabled={saving} className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
           {saving ? 'Saving...' : supplier ? 'Save changes' : 'Add supplier'}
         </button>
       </div>

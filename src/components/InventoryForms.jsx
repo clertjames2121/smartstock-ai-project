@@ -3,15 +3,15 @@ import { stockOutReasons } from '../context/InventoryContext.jsx'
 import { getErrorMessage } from '../services/api.js'
 import { addDays } from '../utils/expiry.js'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+const inputClass = 'mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-sage-100'
 
 const Field = ({ label, children }) => <label className="block text-sm font-medium">{label}{children}</label>
 
 function Actions({ onCancel, submitLabel, saving }) {
   return (
     <div className="flex justify-end gap-2 pt-2">
-      <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-      <button type="submit" disabled={saving} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
+      <button type="button" onClick={onCancel} disabled={saving} className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium hover:bg-paper-2 disabled:opacity-60">Cancel</button>
+      <button type="submit" disabled={saving} className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
         {saving ? 'Saving...' : submitLabel}
       </button>
     </div>
@@ -28,9 +28,9 @@ const ProductSelect = ({ products, value, onChange }) => (
   </Field>
 )
 
-const NoProducts = () => <p className="text-sm text-slate-500">Add a product on the Products page first.</p>
+const NoProducts = () => <p className="text-sm text-muted">Add a product on the Products page first.</p>
 
-const ErrorMessage = ({ text }) => text && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{text}</p>
+const ErrorMessage = ({ text }) => text && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{text}</p>
 
 // For all three forms: onSubmit(...) is async and THROWS when the backend refuses.
 // The form catches that here and shows the message, so the window stays open.
@@ -106,7 +106,7 @@ export function StockOutForm({ products, defaultProductId, onSubmit, onCancel })
   return (
     <form onSubmit={submit} className="space-y-4">
       <ProductSelect products={products} value={productId} onChange={(v) => { setProductId(v); setError('') }} />
-      <p className="text-xs text-slate-500">Sellable on hand: {product?.stock} (expired units are not counted). Stock is taken from the earliest-expiring batch first (FEFO).</p>
+      <p className="text-xs text-muted">Sellable on hand: {product?.stock} (expired units are not counted). Stock is taken from the earliest-expiring batch first (FEFO).</p>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Quantity">
           <input type="number" min="1" step="1" required value={quantity} onChange={(e) => setQuantity(e.target.value)} className={inputClass} />

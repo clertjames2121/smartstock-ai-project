@@ -47,67 +47,68 @@ export default function Suppliers() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-6">
         <div>
-          <h1 className="text-2xl font-semibold">Suppliers</h1>
-          <p className="text-sm text-slate-500">{suppliers.length} suppliers on record</p>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.11em] text-muted">Partners</p>
+          <h1>Suppliers</h1>
+          <p className="mt-1 text-sm text-muted">{suppliers.length} suppliers on record</p>
         </div>
-        <button onClick={() => setEditing({})} className="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">
+        <button onClick={() => setEditing({})} className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">
           <Truck size={18} /> Add supplier
         </button>
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-5 py-3.5 text-sm text-red-700">
           <span>Could not load suppliers: {error}</span>
-          <button onClick={() => reload()} className="rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
+          <button onClick={() => reload()} className="rounded-xl border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
         </div>
       )}
       {actionError && (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-5 py-3.5 text-sm text-red-700">
           <span>{actionError}</span>
           <button onClick={() => setActionError('')} className="font-medium hover:underline">Dismiss</button>
         </div>
       )}
 
       <div className="relative">
-        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+        <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
         <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name, contact, email, or linked product"
-          className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500" />
+          className="w-full rounded-xl border border-line bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand-500" />
       </div>
 
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
         {loading ? (
-          <p className="p-10 text-center text-sm text-slate-500">Loading suppliers...</p>
+          <p className="p-10 text-center text-sm text-muted">Loading suppliers...</p>
         ) : visible.length === 0 ? (
           <div className="p-10 text-center">
             <p className="font-medium">No suppliers found</p>
-            <p className="mt-1 text-sm text-slate-500">{suppliers.length === 0 ? 'Add your first supplier to get started.' : 'Try a different search.'}</p>
+            <p className="mt-1 text-sm text-muted">{suppliers.length === 0 ? 'Add your first supplier to get started.' : 'Try a different search.'}</p>
           </div>
         ) : (
           <table className="w-full min-w-[760px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-slate-500">
+            <thead className="border-b border-line bg-paper text-xs uppercase tracking-wider text-muted">
               <tr>
-                <th className="px-4 py-3 font-medium">Supplier</th>
-                <th className="px-4 py-3 font-medium">Contact</th>
-                <th className="px-4 py-3 font-medium">Linked products</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="px-5 py-3.5 font-medium">Supplier</th>
+                <th className="px-5 py-3.5 font-medium">Contact</th>
+                <th className="px-5 py-3.5 font-medium">Linked products</th>
+                <th className="px-5 py-3.5 text-right font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {visible.map((s) => (
                 <tr key={s.id} className="align-top">
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5">
                     <p className="font-medium">{s.name}</p>
-                    <p className="text-xs text-slate-400">{s.contactPerson || 'No contact person'}</p>
-                    {s.address && <p className="text-xs text-slate-400">{s.address}</p>}
+                    <p className="text-xs text-muted">{s.contactPerson || 'No contact person'}</p>
+                    {s.address && <p className="text-xs text-muted">{s.address}</p>}
                   </td>
-                  <td className="px-4 py-3 text-slate-600">
+                  <td className="px-5 py-3.5 text-slate-600">
                     {s.phone && <p className="flex items-center gap-1.5"><Phone size={14} /> {s.phone}</p>}
                     {s.email && <p className="flex items-center gap-1.5"><Mail size={14} /> {s.email}</p>}
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="px-5 py-3.5">
                     {s.products.length === 0 ? (
                       <p>-</p>
                     ) : (
@@ -116,12 +117,12 @@ export default function Suppliers() {
                         {s.products.length > 3 && ` +${s.products.length - 3} more`}
                       </p>
                     )}
-                    <p className="text-xs text-slate-400">{s.productCount} product(s) linked</p>
-                    {s.notes && <p className="mt-1 text-xs italic text-slate-400">{s.notes}</p>}
+                    <p className="text-xs text-muted">{s.productCount} product(s) linked</p>
+                    {s.notes && <p className="mt-1 text-xs italic text-muted">{s.notes}</p>}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <button onClick={() => setEditing(s)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={`Edit ${s.name}`}><Pencil size={16} /></button>
-                    <button onClick={() => setDeleting(s)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label={`Delete ${s.name}`}><Trash2 size={16} /></button>
+                  <td className="px-5 py-3.5 text-right">
+                    <button onClick={() => setEditing(s)} className="rounded-lg p-2 text-muted hover:bg-paper-2" aria-label={`Edit ${s.name}`}><Pencil size={16} /></button>
+                    <button onClick={() => setDeleting(s)} className="rounded-lg p-2 text-red-700 hover:bg-red-50" aria-label={`Delete ${s.name}`}><Trash2 size={16} /></button>
                   </td>
                 </tr>
               ))}

@@ -20,27 +20,27 @@ export default function BestSellersReport({ from, to, refreshKey, dateProblem })
         <div style={{ height: Math.max(220, top.length * 36) }}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={top} layout="vertical" margin={{ left: 20 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#e8e1d5" />
               <XAxis type="number" tickLine={false} allowDecimals={false} />
               <YAxis type="category" dataKey="name" width={150} tickLine={false} fontSize={12} />
               <Tooltip />
-              <Bar dataKey="quantity" name="Units sold" fill="#16a34a" radius={[0, 6, 6, 0]} />
+              <Bar dataKey="quantity" name="Units sold" fill="#7a9a7e" radius={[0, 6, 6, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </Card>
       <Card title="Details">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-100 text-slate-500">
+          <thead className="border-b border-line bg-paper text-xs uppercase tracking-wider text-muted">
             <tr><th className="py-2 font-medium">#</th><th className="py-2 font-medium">Product</th><th className="py-2 font-medium">Units sold</th><th className="py-2 text-right font-medium">Sales amount</th></tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-line">
             {top.map((p) => (
               <tr key={p.productId}><td className="py-2.5">{p.rank}</td><td className="py-2.5 font-medium">{p.name}</td><td className="py-2.5">{p.quantity}</td><td className="py-2.5 text-right">{formatPHP(p.amount)}</td></tr>
             ))}
           </tbody>
         </table>
-        <p className="mt-3 text-xs text-slate-400">Sales amount is before discounts.</p>
+        <p className="mt-3 text-xs text-muted">Sales amount is before discounts.</p>
       </Card>
     </div>
   )

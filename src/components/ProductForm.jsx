@@ -4,7 +4,7 @@ import { useProducts } from '../context/ProductContext.jsx'
 import { useSuppliers } from '../context/SupplierContext.jsx'
 import { getErrorMessage } from '../services/api.js'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+const inputClass = 'mt-1 w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-sage-100'
 
 // Used for both Add and Edit. `product` is undefined when adding.
 export default function ProductForm({ product, onSubmit, onCancel }) {
@@ -73,17 +73,17 @@ export default function ProductForm({ product, onSubmit, onCancel }) {
         <label className="block text-sm font-medium">
           Supplier
           {/* Disabled while the list loads or if it failed: the product then keeps the supplier it already has. */}
-          <select name="supplierId" value={form.supplierId} onChange={change} disabled={suppliersLoading || Boolean(suppliersError)} className={`${inputClass} disabled:bg-slate-50 disabled:text-slate-400`}>
+          <select name="supplierId" value={form.supplierId} onChange={change} disabled={suppliersLoading || Boolean(suppliersError)} className={`${inputClass} disabled:bg-paper-2 disabled:text-muted`}>
             <option value="">None</option>
             {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
           {suppliersError && <span className="mt-1 block text-xs font-normal text-red-600">Could not load suppliers. The current supplier will stay as it is.</span>}
         </label>
       </div>
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 pt-2">
-        <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-        <button type="submit" disabled={saving} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-xl border border-line px-4 py-2.5 text-sm font-medium hover:bg-paper-2 disabled:opacity-60">Cancel</button>
+        <button type="submit" disabled={saving} className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-60">
           {saving ? 'Saving...' : product ? 'Save changes' : 'Add product'}
         </button>
       </div>
