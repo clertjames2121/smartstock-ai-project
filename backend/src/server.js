@@ -24,7 +24,21 @@ if (missing.length > 0) {
   process.exit(1)
 }
 
+// In production the secret must be a real one, not the example text from .env.example.
+if (process.env.NODE_ENV === 'production' &&
+    (process.env.JWT_SECRET.length < 32 || process.env.JWT_SECRET.startsWith('change-this'))) {
+  console.error('JWT_SECRET is too weak for production. Use a random text of at least 32 characters.')
+  process.exit(1)
+}
+
 const app = express()
+
+// Behind a proxy (Render, Railway, nginx...) the real visitor address is in a header.
+// Set TRUST_PROXY=1 (number of proxies in front) so the login limiter counts each visitor, not the proxy.
+if (process.env.TRUST_PROXY) {
+  const hops = Number(process.env.TRUST_PROXY)
+  app.set('trust proxy', Number.isInteger(hops) && hops > 0 ? hops : process.env.TRUST_PROXY === 'true')
+}
 
 // CORS decides which websites may call this API from a browser.
 // CLIENT_ORIGIN can hold several addresses separated by commas.

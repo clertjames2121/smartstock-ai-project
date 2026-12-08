@@ -50,6 +50,17 @@ and an optional "Explain with AI" button (Google Gemini).
 - The free tier has lower rate limits (the button then says the free limit was reached; wait a minute). Google says content sent on the free tier may be used to improve its products. The button sends product names, stock, sales and expiry numbers, so keep private information out of product names.
 - Code: backend/src/gemini.js (the Gemini call) and `POST /api/forecast/explain` in backend/src/routes/forecast.js. Details and error codes are in `backend/API.md`.
 
+## Deploying
+
+Set these on the server (never commit them):
+
+- `NODE_ENV=production`: a weak `JWT_SECRET` (under 32 characters) then stops the server on purpose.
+- `JWT_SECRET`: a long random text. Make one with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
+- `DB_*`: the database of the server, not your laptop.
+- `CLIENT_ORIGIN`: the address of the website (CORS), for example `https://your-site.example`.
+- `TRUST_PROXY=1`: when the backend is behind a proxy (Render, Railway, nginx), so the login limit counts each visitor.
+- `ADMIN_PASSWORD` and `STAFF_PASSWORD` (at least 8 characters) before running `node scripts/seedAdmin.js` and `node scripts/seedStaff.js`. In production the demo passwords are refused.
+
 ## Tests
     npm test                    # frontend helper tests (Reports, Settings, Forecasting), no server needed
     cd backend && npm test      # backend API tests (MySQL must be running)
