@@ -50,6 +50,12 @@ and an optional "Explain with AI" button (Google Gemini).
 - The free tier has lower rate limits (the button then says the free limit was reached; wait a minute). Google says content sent on the free tier may be used to improve its products. The button sends product names, stock, sales and expiry numbers, so keep private information out of product names.
 - Code: backend/src/gemini.js (the Gemini call) and `POST /api/forecast/explain` in backend/src/routes/forecast.js. Details and error codes are in `backend/API.md`.
 
+## Analytics and data warehouse
+- The Analytics page (admin only) reads a small data warehouse (star schema, tables `dw_*`) that an ETL fills from the sales tables: sales by weekday, category and month, top products, products bought together, and a comparison of forecasting methods.
+- Press "Update warehouse" on the page, or run `npm run etl` in the backend folder (`npm run etl -- --full` loads everything again). The tables are created automatically.
+- To see something in a demo: `node scripts/seedSales.js`, then update the warehouse.
+- Architecture diagram, how the project matches the IT project guidelines, and the SDG mapping: `docs/ARCHITECTURE.md`.
+
 ## Deploying
 
 Set these on the server (never commit them):

@@ -91,3 +91,59 @@ CREATE TABLE settings (
 );
 
 INSERT INTO settings (id, receipt_footer) VALUES (1, 'Thank you for shopping!');
+
+-- DATA WAREHOUSE (star schema) for the Analytics page. Filled by the ETL (npm run etl, or the Analytics page).
+-- The server also creates these tables by itself when they are missing, so older databases need no migration.
+CREATE TABLE IF NOT EXISTS dw_dim_date (
+    date_key INT PRIMARY KEY,
+    full_date DATE NOT NULL UNIQUE,
+    year SMALLINT NOT NULL,
+    quarter TINYINT NOT NULL,
+    month TINYINT NOT NULL,
+    month_name VARCHAR(12) NOT NULL,
+    day TINYINT NOT NULL,
+    weekday_num TINYINT NOT NULL,
+    weekday_name VARCHAR(12) NOT NULL,
+    is_weekend TINYINT(1) NOT NULL
+  );
+
+CREATE TABLE IF NOT EXISTS dw_dim_product (
+    product_key INT PRIMARY KEY,
+    sku VARCHAR(50) NOT NULL,
+    name VARCHAR(150) NOT NULL,
+    category VARCHAR(60) NOT NULL,
+    cost_price DECIMAL(10,2) NOT NULL,
+    selling_price DECIMAL(10,2) NOT NULL,
+    loaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  );
+
+CREATE TABLE IF NOT EXISTS dw_fact_sales (
+    sale_item_id INT PRIMARY KEY,
+    sale_id INT NOT NULL,
+    receipt_no VARCHAR(30) NOT NULL,
+    date_key INT NOT NULL,
+    product_key INT NOT NULL,
+    quantity INT NOT NULL,
+    unit_price DECIMAL(10,2) NOT NULL,
+    unit_cost DECIMAL(10,2) NOT NULL,
+    gross_amount DECIMAL(12,2) NOT NULL,
+    discount_amount DECIMAL(12,2) NOT NULL,
+    net_amount DECIMAL(12,2) NOT NULL,
+    cost_amount DECIMAL(12,2) NOT NULL,
+    sold_at DATETIME NOT NULL,
+    INDEX idx_fact_date (date_key),
+    INDEX idx_fact_product (product_key),
+    INDEX idx_fact_sale (sale_id)
+  );
+
+CREATE TABLE IF NOT EXISTS dw_etl_runs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    mode VARCHAR(12) NOT NULL,
+    status VARCHAR(10) NOT NULL,
+    started_at DATETIME NOT NULL,
+    finished_at DATETIME NULL,
+    facts_loaded INT NOT NULL DEFAULT 0,
+    products_loaded INT NOT NULL DEFAULT 0,
+    dates_loaded INT NOT NULL DEFAULT 0,
+    message VARCHAR(255) NULL
+  );
