@@ -23,17 +23,18 @@ export default function Reports() {
   const dateProblem = rangeError(from, to)
 
   const tabClass = (name) =>
-    `rounded-lg px-4 py-2 text-sm font-medium ${tab === name ? 'bg-brand-500 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`
-  const dateClass = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-brand-500'
+    `rounded-xl px-4 py-2.5 text-sm font-semibold ${tab === name ? 'bg-ink text-paper' : 'border border-line bg-white text-slate-600 hover:bg-paper-2'}`
+  const dateClass = 'rounded-xl border border-line bg-white px-3 py-1.5 text-sm outline-none focus:border-brand-500'
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-6">
         <div>
-          <h1 className="text-2xl font-semibold">Reports</h1>
-          <p className="text-sm text-slate-500">Live numbers from the sales, products and stock saved in your database.</p>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.11em] text-muted">Insights</p>
+          <h1>Reports</h1>
+          <p className="mt-1 text-sm text-muted">Live numbers from the sales, products and stock saved in your database.</p>
         </div>
-        <button onClick={() => setRefreshKey((k) => k + 1)} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-slate-600 shadow-sm hover:bg-slate-50">
+        <button onClick={() => setRefreshKey((k) => k + 1)} className="flex items-center gap-2 rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold text-ink hover:bg-paper-2">
           <RefreshCw size={16} /> Refresh
         </button>
       </div>
@@ -48,9 +49,9 @@ export default function Reports() {
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-white p-3 shadow-sm">
             {presets.map((p) => (
-              <button key={p.label} onClick={() => { setFrom(p.from()); setTo(p.to()) }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50">{p.label}</button>
+              <button key={p.label} onClick={() => { setFrom(p.from()); setTo(p.to()) }} className="rounded-xl border border-line px-3 py-1.5 text-sm hover:bg-paper-2">{p.label}</button>
             ))}
-            <span className="ml-auto flex items-center gap-2 text-sm text-slate-500">
+            <span className="ml-auto flex items-center gap-2 text-sm text-muted">
               From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={dateClass} />
               To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={dateClass} />
             </span>

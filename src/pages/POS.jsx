@@ -8,7 +8,7 @@ import { formatPHP } from '../utils/format.js'
 import Modal from '../components/Modal.jsx'
 import Receipt from '../components/Receipt.jsx'
 
-const inputClass = 'w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100'
+const inputClass = 'w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-sage-100'
 
 export default function POS() {
   const products = useProductsWithStock()
@@ -104,36 +104,37 @@ export default function POS() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Point of Sale</h1>
-        <p className="text-sm text-slate-500">Sales are saved in the database and take stock from the earliest-expiring batch first.</p>
+    <div className="space-y-7">
+      <div className="border-b border-line pb-6">
+        <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.11em] text-muted">Counter</p>
+        <h1>Point of Sale</h1>
+        <p className="mt-1 text-sm text-muted">Sales are saved in the database and take stock from the earliest-expiring batch first.</p>
       </div>
 
       <div className="grid gap-6 xl:grid-cols-[1fr_400px]">
         {/* Product picker */}
         <div className="space-y-4">
           <div className="relative">
-            <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
             <input value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={handleSearchKey}
-              placeholder="Search product, or type a barcode and press Enter" className={`${inputClass} bg-white pl-9`} />
+              placeholder="Search product, or type a barcode and press Enter" className={`${inputClass} h-12 pl-10`} />
           </div>
-          {message && <p className="rounded-lg bg-orange-50 px-3 py-2 text-sm text-orange-700">{message}</p>}
+          {message && <p className="rounded-xl bg-orange-50 px-3 py-2 text-sm text-orange-700">{message}</p>}
 
           {matches.length === 0 ? (
-            <p className="rounded-2xl bg-white p-10 text-center text-sm text-slate-500 shadow-sm">No products found.</p>
+            <p className="rounded-2xl bg-white p-10 text-center text-sm text-muted shadow-sm">No products found.</p>
           ) : (
             <div className="grid max-h-[65vh] gap-3 overflow-y-auto sm:grid-cols-2 2xl:grid-cols-3">
               {matches.map((p) => {
                 const available = sellable[p.id] || 0
                 return (
                   <button key={p.id} onClick={() => addToCart(p)} disabled={available === 0}
-                    className="rounded-2xl bg-white p-4 text-left shadow-sm transition hover:ring-2 hover:ring-brand-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:ring-0">
-                    <p className="font-medium">{p.name}</p>
-                    <p className="text-xs text-slate-400">{p.sku}</p>
+                    className="rounded-2xl bg-white p-4 text-left shadow-sm transition hover:bg-sage-50 hover:ring-1 hover:ring-sage-300 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-white disabled:hover:ring-0">
+                    <p className="font-semibold">{p.name}</p>
+                    <p className="text-xs text-muted">{p.sku}</p>
                     <div className="mt-2 flex items-center justify-between">
-                      <span className="font-semibold text-brand-600">{formatPHP(p.sellingPrice)}</span>
-                      <span className={`text-xs ${available === 0 ? 'text-red-600' : 'text-slate-500'}`}>{available === 0 ? 'Not available' : `${available} available`}</span>
+                      <span className="text-[15px] font-semibold">{formatPHP(p.sellingPrice)}</span>
+                      <span className={`text-xs ${available === 0 ? 'text-red-700' : 'text-muted'}`}>{available === 0 ? 'Not available' : `${available} available`}</span>
                     </div>
                   </button>
                 )
@@ -143,27 +144,27 @@ export default function POS() {
         </div>
 
         {/* Cart */}
-        <section className="self-start rounded-2xl bg-white p-5 shadow-sm xl:sticky xl:top-20">
-          <h2 className="mb-3 flex items-center gap-2 font-semibold"><ShoppingCart size={18} /> Cart</h2>
+        <section className="self-start rounded-2xl bg-white p-6 shadow-sm xl:sticky xl:top-6">
+          <h2 className="mb-3 flex items-center gap-2 border-b border-line pb-4 text-[17px] font-semibold"><ShoppingCart size={18} /> Cart</h2>
 
           {lines.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-500">Cart is empty. Click a product to add it.</p>
+            <p className="py-8 text-center text-sm text-muted">Cart is empty. Click a product to add it.</p>
           ) : (
-            <ul className="divide-y divide-slate-100">
+            <ul className="divide-y divide-line">
               {lines.map(({ product, quantity, lineTotal }) => (
                 <li key={product.id} className="py-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <p className="text-sm font-medium">{product.name}</p>
-                      <p className="text-xs text-slate-400">{formatPHP(product.sellingPrice)} each</p>
+                      <p className="text-xs text-muted">{formatPHP(product.sellingPrice)} each</p>
                     </div>
-                    <button onClick={() => setCart(cart.filter((i) => i.productId !== product.id))} className="rounded-lg p-1.5 text-red-500 hover:bg-red-50" aria-label={`Remove ${product.name}`}><Trash2 size={16} /></button>
+                    <button onClick={() => setCart(cart.filter((i) => i.productId !== product.id))} className="rounded-lg p-1.5 text-red-700 hover:bg-red-50" aria-label={`Remove ${product.name}`}><Trash2 size={16} /></button>
                   </div>
                   <div className="mt-2 flex items-center justify-between">
                     <div className="flex items-center gap-1">
-                      <button onClick={() => setQuantity(product.id, quantity - 1)} className="rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50" aria-label="Decrease"><Minus size={14} /></button>
-                      <input type="number" min="1" value={quantity} onChange={(e) => setQuantity(product.id, e.target.value)} className="w-14 rounded-lg border border-slate-300 py-1 text-center text-sm" />
-                      <button onClick={() => setQuantity(product.id, quantity + 1)} className="rounded-lg border border-slate-300 p-1.5 hover:bg-slate-50" aria-label="Increase"><Plus size={14} /></button>
+                      <button onClick={() => setQuantity(product.id, quantity - 1)} className="rounded-lg border border-line p-1.5 hover:bg-paper-2" aria-label="Decrease"><Minus size={14} /></button>
+                      <input type="number" min="1" value={quantity} onChange={(e) => setQuantity(product.id, e.target.value)} className="w-14 rounded-lg border border-line py-1 text-center text-sm" />
+                      <button onClick={() => setQuantity(product.id, quantity + 1)} className="rounded-lg border border-line p-1.5 hover:bg-paper-2" aria-label="Increase"><Plus size={14} /></button>
                     </div>
                     <span className="font-medium">{formatPHP(lineTotal)}</span>
                   </div>
@@ -172,8 +173,8 @@ export default function POS() {
             </ul>
           )}
 
-          <div className="mt-4 space-y-3 border-t border-slate-100 pt-4 text-sm">
-            <div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{formatPHP(subtotal)}</span></div>
+          <div className="mt-4 space-y-3 border-t border-line pt-4 text-sm">
+            <div className="flex justify-between"><span className="text-muted">Subtotal</span><span>{formatPHP(subtotal)}</span></div>
 
             <div className="flex gap-2">
               <select value={discountType} onChange={(e) => setDiscountType(e.target.value)} className={inputClass}>
@@ -185,25 +186,25 @@ export default function POS() {
                 <input type="number" min="0" value={discountValue} onChange={(e) => setDiscountValue(e.target.value)} placeholder="0" className={inputClass} />
               )}
             </div>
-            {discountAmount > 0 && <div className="flex justify-between text-red-600"><span>Discount</span><span>-{formatPHP(discountAmount)}</span></div>}
+            {discountAmount > 0 && <div className="flex justify-between text-red-700"><span>Discount</span><span>-{formatPHP(discountAmount)}</span></div>}
 
             <div className="flex justify-between text-lg font-semibold"><span>Total</span><span>{formatPHP(total)}</span></div>
 
             <div className="flex gap-2">
               <input type="number" min="0" step="0.01" value={cash} onChange={(e) => setCash(e.target.value)} placeholder="Cash received" className={inputClass} />
-              <button onClick={() => setCash(String(total))} disabled={lines.length === 0} className="whitespace-nowrap rounded-lg border border-slate-300 px-3 text-sm hover:bg-slate-50 disabled:opacity-50">Exact</button>
+              <button onClick={() => setCash(String(total))} disabled={lines.length === 0} className="whitespace-nowrap rounded-xl border border-line px-3 text-sm font-medium hover:bg-paper-2 disabled:opacity-50">Exact</button>
             </div>
             {cash !== '' && !enoughCash && lines.length > 0 && (
-              <p className="text-red-600">Short by {formatPHP(round2(total - cashAmount))}</p>
+              <p className="text-red-700">Short by {formatPHP(round2(total - cashAmount))}</p>
             )}
-            <div className="flex justify-between"><span className="text-slate-500">Change</span><span className="font-semibold">{formatPHP(change)}</span></div>
+            <div className="flex justify-between"><span className="text-muted">Change</span><span className="font-semibold">{formatPHP(change)}</span></div>
 
             <button onClick={handleCompleteSale} disabled={busy || lines.length === 0 || !enoughCash}
-              className="w-full rounded-lg bg-brand-500 py-3 font-medium text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-300">
+              className="w-full rounded-xl bg-brand-500 py-3.5 font-semibold text-white hover:bg-brand-600 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500">
               {busy ? 'Saving sale...' : 'Complete sale'}
             </button>
             {lines.length > 0 && (
-              <button onClick={() => { setCart([]); setCash(''); setMessage('') }} disabled={busy} className="w-full text-sm text-slate-500 hover:text-red-600">Clear cart</button>
+              <button onClick={() => { setCart([]); setCash(''); setMessage('') }} disabled={busy} className="w-full text-sm text-muted hover:text-red-700">Clear cart</button>
             )}
           </div>
         </section>
@@ -213,8 +214,8 @@ export default function POS() {
         <Modal title="Sale completed" onClose={() => setReceipt(null)}>
           <Receipt sale={receipt} />
           <div className="mt-5 flex justify-end gap-2">
-            <button onClick={() => window.print()} className="flex items-center gap-2 rounded-lg border border-slate-300 px-4 py-2 text-sm hover:bg-slate-50"><Printer size={16} /> Print receipt</button>
-            <button onClick={() => setReceipt(null)} className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">New sale</button>
+            <button onClick={() => window.print()} className="flex items-center gap-2 rounded-xl border border-line px-4 py-2.5 text-sm font-medium hover:bg-paper-2"><Printer size={16} /> Print receipt</button>
+            <button onClick={() => setReceipt(null)} className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">New sale</button>
           </div>
         </Modal>
       )}

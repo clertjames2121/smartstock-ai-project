@@ -51,28 +51,29 @@ export default function Products() {
     }
   }
 
-  const selectClass = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500'
+  const selectClass = 'rounded-xl border border-line bg-white px-3 py-2.5 text-sm outline-none focus:border-brand-500'
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-7">
+      <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-6">
         <div>
-          <h1 className="text-2xl font-semibold">Products</h1>
-          <p className="text-sm text-slate-500">{products.length} products in your catalog</p>
+          <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.11em] text-muted">Catalog</p>
+          <h1>Products</h1>
+          <p className="mt-1 text-sm text-muted">{products.length} products in your catalog</p>
         </div>
-        <button onClick={() => setEditing({})} className="flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600">
+        <button onClick={() => setEditing({})} className="flex items-center gap-2 rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-600">
           <PackagePlus size={18} /> Add product
         </button>
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-5 py-3.5 text-sm text-red-700">
           <span>Could not load products: {error}</span>
-          <button onClick={reload} className="rounded-lg border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
+          <button onClick={reload} className="rounded-xl border border-red-300 px-3 py-1 font-medium hover:bg-red-100">Retry</button>
         </div>
       )}
       {actionError && (
-        <div className="flex items-center justify-between gap-3 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-red-50 px-5 py-3.5 text-sm text-red-700">
           <span>{actionError}</span>
           <button onClick={() => setActionError('')} className="font-medium hover:underline">Dismiss</button>
         </div>
@@ -81,9 +82,9 @@ export default function Products() {
       {/* Search and filters */}
       <div className="flex flex-wrap gap-3">
         <div className="relative min-w-[220px] flex-1">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted" />
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by name or SKU/barcode"
-            className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500" />
+            className="w-full rounded-xl border border-line bg-white py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand-500" />
         </div>
         <select value={category} onChange={(e) => setCategory(e.target.value)} className={selectClass}>
           <option value="All">All categories</option>
@@ -99,45 +100,45 @@ export default function Products() {
 
       <div className="overflow-x-auto rounded-2xl bg-white shadow-sm">
         {loading ? (
-          <p className="p-10 text-center text-sm text-slate-500">Loading products...</p>
+          <p className="p-10 text-center text-sm text-muted">Loading products...</p>
         ) : filtered.length === 0 ? (
           <div className="p-10 text-center">
             <p className="font-medium">No products found</p>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-muted">
               {products.length === 0 ? 'Add your first product to get started.' : 'Try a different search or filter.'}
             </p>
           </div>
         ) : (
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="border-b border-slate-100 text-slate-500">
+            <thead className="border-b border-line bg-paper text-xs uppercase tracking-wider text-muted">
               <tr>
-                <th className="px-4 py-3 font-medium">Product</th>
-                <th className="px-4 py-3 font-medium">Category</th>
-                <th className="px-4 py-3 font-medium">Cost</th>
-                <th className="px-4 py-3 font-medium">Price</th>
-                <th className="px-4 py-3 font-medium">Stock</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="px-5 py-3.5 font-medium">Product</th>
+                <th className="px-5 py-3.5 font-medium">Category</th>
+                <th className="px-5 py-3.5 font-medium">Cost</th>
+                <th className="px-5 py-3.5 font-medium">Price</th>
+                <th className="px-5 py-3.5 font-medium">Stock</th>
+                <th className="px-5 py-3.5 text-right font-medium">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-line">
               {filtered.map((p) => {
                 const s = stockStatusStyle[getStockStatus(p)]
                 return (
                   <tr key={p.id}>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">
                       <p className="font-medium">{p.name}</p>
-                      <p className="text-xs text-slate-400">{p.sku}</p>
+                      <p className="text-xs text-muted">{p.sku}</p>
                     </td>
-                    <td className="px-4 py-3">{p.category}</td>
-                    <td className="px-4 py-3">{formatPHP(p.costPrice)}</td>
-                    <td className="px-4 py-3">{formatPHP(p.sellingPrice)}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-5 py-3.5">{p.category}</td>
+                    <td className="px-5 py-3.5">{formatPHP(p.costPrice)}</td>
+                    <td className="px-5 py-3.5">{formatPHP(p.sellingPrice)}</td>
+                    <td className="px-5 py-3.5">
                       <span className="mr-2">{p.stock}</span>
                       <span className={`rounded-full px-2 py-0.5 text-xs ${s.className}`}>{s.label}</span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <button onClick={() => setEditing(p)} className="rounded-lg p-2 text-slate-500 hover:bg-slate-100" aria-label={`Edit ${p.name}`}><Pencil size={16} /></button>
-                      <button onClick={() => setDeleting(p)} className="rounded-lg p-2 text-red-500 hover:bg-red-50" aria-label={`Delete ${p.name}`}><Trash2 size={16} /></button>
+                    <td className="px-5 py-3.5 text-right">
+                      <button onClick={() => setEditing(p)} className="rounded-lg p-2 text-muted hover:bg-paper-2" aria-label={`Edit ${p.name}`}><Pencil size={16} /></button>
+                      <button onClick={() => setDeleting(p)} className="rounded-lg p-2 text-red-700 hover:bg-red-50" aria-label={`Delete ${p.name}`}><Trash2 size={16} /></button>
                     </td>
                   </tr>
                 )
