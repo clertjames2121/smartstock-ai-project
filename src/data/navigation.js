@@ -1,6 +1,6 @@
 import {
   LayoutDashboard, Package, Boxes, CalendarClock, ShoppingCart,
-  Truck, BarChart3, Sparkles, Settings,
+  Truck, BarChart3, Database, Sparkles, Settings,
 } from 'lucide-react'
 
 // One source of truth for the sidebar and the routes.
@@ -16,6 +16,7 @@ export const navItems = [
   { label: 'Point of Sale', path: '/pos', icon: ShoppingCart, ready: true, roles: ALL },
   { label: 'Suppliers', path: '/suppliers', icon: Truck, ready: true, roles: ['admin'] },
   { label: 'Reports', path: '/reports', icon: BarChart3, ready: true, roles: ['admin'] },
+  { label: 'Analytics', path: '/analytics', icon: Database, ready: true, roles: ['admin'] },
   { label: 'AI Forecasting', path: '/forecasting', icon: Sparkles, ready: true, roles: ['admin'] },
   { label: 'Settings', path: '/settings', icon: Settings, ready: true, roles: ['admin'] },
 ]

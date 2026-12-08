@@ -239,5 +239,23 @@ Admin only. Body: `{ "days": 30 }` (same rule as above: 7 to 90, default 30). An
 - What leaves your computer: product names, stock, sales and expiry numbers. Google says content sent on the free tier may be used to improve its products, so keep private information out of product names.
 - Optional `.env` settings used by the tests: `GEMINI_BASE_URL` (a fake Gemini on this computer) and `GEMINI_TIMEOUT_MS`.
 
+## Analytics (data warehouse)
+Admin only (staff get 403). The numbers come from the warehouse tables `dw_*`, which the ETL fills from the sales tables.
+
+**GET /analytics?from=2026-12-01&to=2026-12-31**
+`from` and `to` are optional dates. Answer: `{ range, status, overview, byWeekday, byCategory, byMonth, topProducts, pairs, totalBaskets, backtest }`.
+- `status`: `{ lastRun: {mode, status, startedAt, finishedAt, factsLoaded, message} | null, facts, products, dates, pending }`. `pending` = sold items not in the warehouse yet.
+- `overview`: `{ transactions, units, grossSales, discounts, revenue, cost, profit, marginPct }` (revenue = gross minus discounts).
+- `byWeekday`: always 7 rows, Monday first: `{ weekday, name, units, revenue, transactions }`. `byCategory`, `byMonth` (`key` is `2026-12`) and `topProducts` (best 10 by revenue) have `units`, `revenue` and `profit`.
+- `pairs`: up to 10 pairs of products that were in the same sale: `{ a, b, together, supportPct, confidenceAB, confidenceBA }`. `supportPct` = share of all sales with both; `confidenceAB` = of the sales with `a`, the share that also had `b`.
+- `backtest`: `{ available: false, reason }`, or `{ available: true, testDays, daysWithSales, methods: [{ key, name, mae }], best, improvementPct }`. It always uses the last 56 days (not the date filter) and needs at least 7 days with sales.
+- Errors: 400 = a bad date or `from` after `to`; 401/403 = not logged in / not an admin.
+
+**POST /analytics/refresh**
+Body (optional): `{ "mode": "incremental" | "full" }` (default `incremental`). Runs the ETL and answers `{ id, mode, status, factsLoaded, productsLoaded, datesLoaded }`.
+- Incremental adds only the sold items that are not loaded yet. Full empties the warehouse sales and loads everything again (with today's cost prices).
+- Errors: 400 = bad `mode`; 409 = a refresh is already running; 401/403 = not logged in / not an admin.
+- The same load runs from the command line: `npm run etl` (or `npm run etl -- --full`).
+
 ## Not built yet
 Barcode lookup, a machine-learning (scikit-learn) forecast service.

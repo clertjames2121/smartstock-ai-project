@@ -13,6 +13,7 @@ import dashboardRoutes from './routes/dashboard.js'
 import reportRoutes from './routes/reports.js'
 import settingsRoutes from './routes/settings.js'
 import forecastRoutes from './routes/forecast.js'
+import analyticsRoutes from './routes/analytics.js'
 
 // ---- Step 1: make sure the .env file has the settings we need ----
 // (DB_PASSWORD is not listed because XAMPP's root user often has an empty password.)
@@ -71,6 +72,7 @@ app.use('/api/dashboard', requireAuth, dashboardRoutes)
 app.use('/api/reports', requireAuth, reportRoutes)
 app.use('/api/settings', requireAuth, settingsRoutes)
 app.use('/api/forecast', requireAuth, forecastRoutes)
+app.use('/api/analytics', requireAuth, analyticsRoutes)
 
 // Any other /api address does not exist
 app.use('/api', (req, res) => {

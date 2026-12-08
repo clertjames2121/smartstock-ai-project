@@ -10,6 +10,7 @@ import Expiration from './pages/Expiration.jsx'
 import POS from './pages/POS.jsx'
 import Suppliers from './pages/Suppliers.jsx'
 import Reports from './pages/Reports.jsx'
+import Analytics from './pages/Analytics.jsx'
 import Forecasting from './pages/Forecasting.jsx'
 import Settings from './pages/Settings.jsx'
 
@@ -48,6 +49,7 @@ export default function App() {
         <Route path="/pos" element={<POS />} />
         <Route path="/suppliers" element={<Suppliers />} />
         <Route path="/reports" element={<Reports />} />
+        <Route path="/analytics" element={<Analytics />} />
         <Route path="/forecasting" element={<Forecasting />} />
         <Route path="/settings" element={<Settings />} />
       </Route>
