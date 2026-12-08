@@ -69,6 +69,7 @@ function handleDbError(err) {
 
 // GET /api/products?q=milk&category=Dairy
 // Stock is not stored on the product. We add up its batches.
+// `nearest_expiry` is the earliest date among batches that can still be sold (expired batches are ignored).
 // `stock` counts only units that can still be sold (not expired). Expired units are sent as `expired_stock`.
 router.get('/', wrap(async (req, res) => {
   const { q = '', category } = req.query
@@ -84,7 +85,7 @@ router.get('/', wrap(async (req, res) => {
                SELECT product_id,
                       SUM(CASE WHEN expiry_date >= CURDATE() THEN quantity ELSE 0 END) AS stock,
                       SUM(CASE WHEN expiry_date < CURDATE() THEN quantity ELSE 0 END) AS expired_stock,
-                      MIN(CASE WHEN quantity > 0 THEN expiry_date END) AS nearest_expiry
+                      MIN(CASE WHEN quantity > 0 AND expiry_date >= CURDATE() THEN expiry_date END) AS nearest_expiry
                FROM batches
                GROUP BY product_id
              ) s ON s.product_id = p.id

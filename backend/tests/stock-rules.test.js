@@ -2,7 +2,7 @@
 // and the same product sent twice in a cart ("1" and "1.0") is merged into one line.
 //
 // Run from the backend folder:   npm test      (MySQL must be running.)
-// SAFETY: uses its OWN database "smartstock_test_stock" (port 4397). Your real database is never touched.
+// SAFETY: uses its OWN database "smartstock_test_stock" (port 4393). Your real database is never touched.
 import 'dotenv/config'
 import { after, before, describe, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -14,7 +14,7 @@ import mysql from 'mysql2/promise'
 import bcrypt from 'bcryptjs'
 
 const TEST_DB = 'smartstock_test_stock'
-const PORT = '4397'
+const PORT = '4393'
 const BASE = `http://127.0.0.1:${PORT}/api`
 const backendDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -86,6 +86,13 @@ describe('stock means sellable stock', () => {
     const milk = body.find((p) => p.name === 'Milk')
     assert.equal(Number(milk.stock), 20)
     assert.equal(Number(milk.expired_stock), 10)
+  })
+
+  test('GET /products: nearest_expiry ignores expired batches (Milk shows M-NEW, not M-OLD)', async () => {
+    const { body } = await call('GET', '/products', adminToken)
+    const milk = body.find((p) => p.name === 'Milk')
+    const today = new Date().toISOString().slice(0, 10)
+    assert.ok(String(milk.nearest_expiry).slice(0, 10) >= today, `expected a future date, got ${milk.nearest_expiry}`)
   })
 
   test('dashboard: totalStock is 25 (20 + 5), and Rice (5 > 3) is not low stock', async () => {
