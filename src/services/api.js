@@ -7,7 +7,9 @@ export const TOKEN_KEY = 'smartstock_token'
 // and the login token are set in ONE place.
 const api = axios.create({
   baseURL: import.meta.env?.VITE_API_URL || 'http://localhost:4000/api',
-  timeout: 10000, // give up after 10 seconds
+  // Give up after 10 seconds. A free host (Render) sleeps when idle and needs about a minute to wake up,
+  // so a deployed site can set VITE_API_TIMEOUT_MS=60000.
+  timeout: Number(import.meta.env?.VITE_API_TIMEOUT_MS) || 10000,
 })
 
 // Before every request: attach the token (if we have one).
