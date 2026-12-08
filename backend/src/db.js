@@ -6,6 +6,10 @@ import 'dotenv/config'
 const tzSetting = (process.env.DB_TIMEZONE || '+08:00').trim()
 const timezone = /^[+-]\d{2}:\d{2}$/.test(tzSetting) ? tzSetting : '+08:00'
 
+// Hosted MySQL (TiDB Cloud, Aiven, ...) requires an encrypted connection. Set DB_SSL=true in .env to turn it on.
+// Local XAMPP/MySQL: leave DB_SSL unset. The server certificate is verified against the system's trusted CAs.
+const useSsl = ['1', 'true', 'yes'].includes(String(process.env.DB_SSL || '').trim().toLowerCase())
+
 // A pool keeps several connections open and reuses them,
 // instead of opening a new connection for every request.
 export const pool = mysql.createPool({
@@ -17,6 +21,12 @@ export const pool = mysql.createPool({
   dateStrings: true, // dates come back as 'YYYY-MM-DD' text, which avoids timezone problems
   connectionLimit: 10,
   timezone,
+  ssl: useSsl ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
+  // Hosted databases close idle connections after a few minutes. Keep them alive and drop idle ones early.
+  enableKeepAlive: true,
+  keepAliveInitialDelay: 10000,
+  maxIdle: 2,
+  idleTimeout: 60000,
 })
 
 // Every new connection in the pool starts with the same time zone.
