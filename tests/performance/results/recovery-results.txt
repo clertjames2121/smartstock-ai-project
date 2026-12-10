@@ -1,0 +1,164 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+
+     execution: local
+        script: /home/helloworld/Desktop/smartstock-ai-pull/smartstock-ai-project/tests/performance/performance-test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 1 max VUs, 1m0s max duration (incl. graceful stop):
+              * default: 1 looping VUs for 30s (gracefulStop: 30s)
+
+
+running (0m01.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+default   [   3% ] 1 VUs  00.8s/30s
+
+running (0m02.0s), 1/1 VUs, 0 complete and 0 interrupted iterations
+default   [   6% ] 1 VUs  01.8s/30s
+
+running (0m03.0s), 1/1 VUs, 1 complete and 0 interrupted iterations
+default   [   9% ] 1 VUs  02.8s/30s
+
+running (0m04.0s), 1/1 VUs, 1 complete and 0 interrupted iterations
+default   [  13% ] 1 VUs  03.8s/30s
+
+running (0m05.0s), 1/1 VUs, 1 complete and 0 interrupted iterations
+default   [  16% ] 1 VUs  04.8s/30s
+
+running (0m06.0s), 1/1 VUs, 2 complete and 0 interrupted iterations
+default   [  19% ] 1 VUs  05.8s/30s
+
+running (0m07.0s), 1/1 VUs, 2 complete and 0 interrupted iterations
+default   [  23% ] 1 VUs  06.8s/30s
+
+running (0m08.0s), 1/1 VUs, 3 complete and 0 interrupted iterations
+default   [  26% ] 1 VUs  07.8s/30s
+
+running (0m09.0s), 1/1 VUs, 3 complete and 0 interrupted iterations
+default   [  29% ] 1 VUs  08.8s/30s
+
+running (0m10.0s), 1/1 VUs, 3 complete and 0 interrupted iterations
+default   [  33% ] 1 VUs  09.8s/30s
+
+running (0m11.0s), 1/1 VUs, 4 complete and 0 interrupted iterations
+default   [  36% ] 1 VUs  10.8s/30s
+
+running (0m12.0s), 1/1 VUs, 4 complete and 0 interrupted iterations
+default   [  39% ] 1 VUs  11.8s/30s
+
+running (0m13.0s), 1/1 VUs, 4 complete and 0 interrupted iterations
+default   [  43% ] 1 VUs  12.8s/30s
+
+running (0m14.0s), 1/1 VUs, 5 complete and 0 interrupted iterations
+default   [  46% ] 1 VUs  13.8s/30s
+
+running (0m15.0s), 1/1 VUs, 5 complete and 0 interrupted iterations
+default   [  49% ] 1 VUs  14.8s/30s
+
+running (0m16.0s), 1/1 VUs, 6 complete and 0 interrupted iterations
+default   [  53% ] 1 VUs  15.8s/30s
+
+running (0m17.0s), 1/1 VUs, 6 complete and 0 interrupted iterations
+default   [  56% ] 1 VUs  16.8s/30s
+
+running (0m18.0s), 1/1 VUs, 6 complete and 0 interrupted iterations
+default   [  59% ] 1 VUs  17.8s/30s
+
+running (0m19.0s), 1/1 VUs, 7 complete and 0 interrupted iterations
+default   [  63% ] 1 VUs  18.8s/30s
+
+running (0m20.0s), 1/1 VUs, 7 complete and 0 interrupted iterations
+default   [  66% ] 1 VUs  19.8s/30s
+
+running (0m21.0s), 1/1 VUs, 7 complete and 0 interrupted iterations
+default   [  69% ] 1 VUs  20.8s/30s
+
+running (0m22.0s), 1/1 VUs, 8 complete and 0 interrupted iterations
+default   [  73% ] 1 VUs  21.8s/30s
+
+running (0m23.0s), 1/1 VUs, 8 complete and 0 interrupted iterations
+default   [  76% ] 1 VUs  22.8s/30s
+
+running (0m24.0s), 1/1 VUs, 9 complete and 0 interrupted iterations
+default   [  79% ] 1 VUs  23.8s/30s
+
+running (0m25.0s), 1/1 VUs, 9 complete and 0 interrupted iterations
+default   [  83% ] 1 VUs  24.8s/30s
+
+running (0m26.0s), 1/1 VUs, 9 complete and 0 interrupted iterations
+default   [  86% ] 1 VUs  25.8s/30s
+
+running (0m27.0s), 1/1 VUs, 10 complete and 0 interrupted iterations
+default   [  89% ] 1 VUs  26.8s/30s
+
+running (0m28.0s), 1/1 VUs, 10 complete and 0 interrupted iterations
+default   [  93% ] 1 VUs  27.8s/30s
+
+running (0m29.0s), 1/1 VUs, 11 complete and 0 interrupted iterations
+default   [  96% ] 1 VUs  28.8s/30s
+
+running (0m30.0s), 1/1 VUs, 11 complete and 0 interrupted iterations
+default   [  99% ] 1 VUs  29.8s/30s
+
+running (0m31.0s), 1/1 VUs, 11 complete and 0 interrupted iterations
+default ↓ [ 100% ] 1 VUs  30s
+
+
+  █ THRESHOLDS 
+
+    checks
+    ✓ 'rate>0.99' rate=100.00%
+
+    http_req_duration
+    ✓ 'avg<1000' avg=767.48ms
+    ✓ 'p(95)<1500' p(95)=1.35s
+
+    http_req_failed
+    ✓ 'rate<0.01' rate=0.00%
+    ✓ 'rate<0.10' rate=0.00%
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 86      2.754934/s
+    checks_succeeded...: 100.00% 86 out of 86
+    checks_failed......: 0.00%   0 out of 86
+
+    ✓ login: HTTP 200
+    ✓ login: token received
+    ✓ forecast: HTTP 200
+    ✓ forecast: has products
+    ✓ forecast: summary matches product list
+    ✓ forecast: stock is never negative
+    ✓ analytics: HTTP 200
+    ✓ analytics: has overview and backtest
+    ✓ analytics: 7 weekday rows
+
+    CUSTOM
+    workflow_duration..............: avg=1.58s    min=1.34s    med=1.56s    max=1.96s p(90)=1.83s p(95)=1.9s  p(99)=1.95s
+
+    HTTP
+    http_req_duration..............: avg=767.48ms min=170.68ms med=481.28ms max=1.51s p(90)=1.24s p(95)=1.35s p(99)=1.48s
+      { expected_response:true }...: avg=767.48ms min=170.68ms med=481.28ms max=1.51s p(90)=1.24s p(95)=1.35s p(99)=1.48s
+    http_req_failed................: 0.00%  0 out of 25
+    http_reqs......................: 25     0.800853/s
+
+    EXECUTION
+    iteration_duration.............: avg=2.58s    min=2.34s    med=2.56s    max=2.96s p(90)=2.83s p(95)=2.9s  p(99)=2.95s
+    iterations.....................: 12     0.384409/s
+    vus............................: 1      min=1       max=1
+    vus_max........................: 1      min=1       max=1
+
+    NETWORK
+    data_received..................: 160 kB 5.1 kB/s
+    data_sent......................: 7.7 kB 247 B/s
+
+
+
+
+running (0m31.2s), 0/1 VUs, 12 complete and 0 interrupted iterations
+default ✓ [ 100% ] 1 VUs  30s
